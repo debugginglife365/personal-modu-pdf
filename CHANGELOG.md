@@ -12,6 +12,8 @@
 - Update failures show the whole cause chain instead of only "error sending request". The environment check also
   tests, step by step, where the route to GitHub stops (DNS, direct connection on port 443, Windows proxy / PAC
   settings) under "update" items, kept separate from the PDF-opening checks.
+- The start-up window is sized to the monitor's work area (small laptop screens, 125% scaling) so the bottom
+  of dialogs and the status bar are no longer pushed behind the taskbar. Minimum window height 600 -> 420.
 
 ## 0.1.3 (2026-12-18)
 - New app icon: a PDF page with a green shield (everything stays on this PC). Source: docs/design/icon.svg.

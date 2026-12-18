@@ -34,6 +34,20 @@ pub fn run() {
                 // 화면이 준비되면 take_launch_paths로 가져간다(이벤트로 또 보내면 같은 파일이 두 번 열린다)
                 *st.launch_paths.lock().unwrap() = launched;
             }
+            // 작은 화면(1366x768, 배율 125% 등)에서 창이 작업 영역보다 커져 아래 버튼이 잘리지 않도록 시작 크기를 화면에 맞춘다.
+            if let Some(w) = app.get_webview_window("main") {
+                let mon = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten());
+                if let Some(m) = mon {
+                    let wa = m.work_area();
+                    let sf = m.scale_factor();
+                    let (aw, ah) = (wa.size.width as f64 / sf, wa.size.height as f64 / sf);
+                    let (tw, th) = ((aw - 24.0).clamp(640.0, 1280.0), (ah - 56.0).clamp(420.0, 820.0));
+                    let _ = w.set_size(tauri::LogicalSize::new(tw, th));
+                    let x = wa.position.x + ((wa.size.width as f64 - tw * sf) / 2.0).max(0.0) as i32;
+                    let y = wa.position.y + ((wa.size.height as f64 - (th + 40.0) * sf) / 2.0).max(0.0) as i32;
+                    let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+                }
+            }
             // 개발용 자동 시험(디버그 빌드에서만): MODUPDF_E2E_JS 파일을 화면에 실행한다. 릴리스 빌드에는 이 코드가 없다.
             #[cfg(debug_assertions)]
             if let Ok(f) = std::env::var("MODUPDF_E2E_JS") {
