@@ -299,9 +299,10 @@ addEventListener('beforeunload', e => { if (shownDocs().some(isDirty)) { e.preve
 /* ---------- 시작 ---------- */
 async function init() {
   initTips(); initModal(); initShortcuts(A);
-  try { S.settings = await inv('settings_get'); } catch { /* 기본값 */ }
-  try { S.info = await inv('app_info'); } catch { /* */ }
-  applyTheme(); render();
+  // 첫 화면을 먼저 그린다(명령 응답을 기다리지 않는다). 설정·정보는 오는 대로 다시 그린다.
+  render();
+  const sP = inv('settings_get').then(v => { S.settings = v; applyTheme(); render(); }).catch(() => { /* 기본값 */ });
+  inv('app_info').then(v => { S.info = v; }).catch(() => { /* */ });
   loadVault(); loadEngines();
   await listen('files-dropped', onDropped);
   await listen('drag-hover', p => { if (!p.over) endDrop(); else if (!dlgOpen()) { $('#filedrop').style.display = 'block'; showDrop(innerWidth / 2, 60); } });
@@ -310,6 +311,7 @@ async function init() {
   await listen('doc-warning', p => { toast(p.message, null, null, 5000); });
   await listen('job-progress', onProgress);
   await listen('ocr-progress', p => { onOcrProgress(p); });
+  await sP;
   await initUpdates();
   try { const lp = await inv('take_launch_paths'); if (lp.length) { await openPaths(lp); await reloadSettings(); } } catch { /* */ }
   if (S.settings.checkUpdatesOnStart) setTimeout(() => checkUpdate(false), 1200);

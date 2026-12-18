@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-18)
+- Fix: the window stayed blank for ~10 s after launch. Synchronous Tauri commands (OCR engine
+  probe, pdfium/qpdf version probe, page operations) ran on the UI thread; they now run on a
+  worker pool, and the UI draws its first screen before waiting for settings.
+- Startup temp-file cleanup moved off the main thread.
+
 ## 0.1.0 (2026-12-18)
 - UI: ported the approved mockup (viewer with virtualized continuous scroll, page organize with
   pointer-event drag/marquee, mask, sign, all-tools page, save/verify, split/merge/convert, OCR

@@ -86,7 +86,7 @@ pub async fn pick_folder(app: AppHandle, state: S<'_>) -> Result<Option<String>>
 }
 
 /// 설정의 최근 파일 목록에 있는 경로(전에 사용자가 고른 것)만 다시 허용한다.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn allow_recent(state: S<'_>, path: String) -> Result<()> {
     let known = lock(&state.settings)?.recent_files.iter().any(|p| p == &path);
     if !known {
@@ -96,7 +96,7 @@ pub fn allow_recent(state: S<'_>, path: String) -> Result<()> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn take_launch_paths(state: S<'_>) -> Result<Vec<String>> {
     Ok(std::mem::take(&mut *lock(&state.launch_paths)?))
 }
@@ -139,39 +139,39 @@ pub async fn open_documents(app: AppHandle, state: S<'_>, paths: Vec<String>, pa
     Ok(r)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_documents(state: S<'_>) -> Result<Vec<DocSummary>> {
     Ok(lock(&state.session)?.list_documents())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_document(state: S<'_>, doc_id: u32) -> Result<DocState> {
     lock(&state.session)?.state(doc_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn close_document(state: S<'_>, doc_id: u32) -> Result<()> {
     lock(&state.session)?.close_document(doc_id)
 }
 
 // ---------------------------------------------------------------- 쪽 편집
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pages_set_deleted(state: S<'_>, doc_id: u32, page_ids: Vec<u64>, deleted: bool) -> Result<DocState> {
     lock(&state.session)?.pages_set_deleted(doc_id, &page_ids, deleted)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pages_rotate(state: S<'_>, doc_id: u32, page_ids: Vec<u64>, delta: i32) -> Result<DocState> {
     lock(&state.session)?.pages_rotate(doc_id, &page_ids, delta)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pages_move(state: S<'_>, doc_id: u32, page_ids: Vec<u64>, before_page_id: Option<u64>) -> Result<DocState> {
     lock(&state.session)?.pages_move(doc_id, &page_ids, before_page_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pages_reverse(state: S<'_>, doc_id: u32) -> Result<DocState> {
     lock(&state.session)?.pages_reverse(doc_id)
 }
@@ -184,19 +184,19 @@ pub struct InsertResult {
     pub failed: Vec<FailedOpen>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pages_duplicate(state: S<'_>, doc_id: u32, page_ids: Vec<u64>) -> Result<InsertResult> {
     let (doc, new_page_ids) = lock(&state.session)?.pages_duplicate(doc_id, &page_ids)?;
     Ok(InsertResult { doc, new_page_ids, failed: vec![] })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pages_insert_blank(state: S<'_>, doc_id: u32, before_page_id: Option<u64>, count: usize, size: BlankSize, like_page_id: Option<u64>) -> Result<InsertResult> {
     let (doc, new_page_ids) = lock(&state.session)?.pages_insert_blank(doc_id, before_page_id, count, size, like_page_id)?;
     Ok(InsertResult { doc, new_page_ids, failed: vec![] })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pages_insert_from_doc(state: S<'_>, doc_id: u32, before_page_id: Option<u64>, from_doc_id: u32, page_ids: Option<Vec<u64>>) -> Result<InsertResult> {
     let (doc, new_page_ids) = lock(&state.session)?.pages_insert_from_doc(doc_id, before_page_id, from_doc_id, page_ids.as_deref())?;
     Ok(InsertResult { doc, new_page_ids, failed: vec![] })
@@ -213,34 +213,34 @@ pub async fn pages_insert_files(state: S<'_>, doc_id: u32, before_page_id: Optio
     Ok(InsertResult { doc, new_page_ids, failed })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pages_crop(state: S<'_>, doc_id: u32, page_ids: Vec<u64>, crop: Option<Margins>) -> Result<DocState> {
     lock(&state.session)?.pages_crop(doc_id, &page_ids, crop)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pages_adjust(state: S<'_>, doc_id: u32, page_ids: Vec<u64>, adjust: Option<Adjust>) -> Result<DocState> {
     lock(&state.session)?.pages_adjust(doc_id, &page_ids, adjust)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn undo(state: S<'_>, doc_id: u32) -> Result<DocState> {
     lock(&state.session)?.undo(doc_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn redo(state: S<'_>, doc_id: u32) -> Result<DocState> {
     lock(&state.session)?.redo(doc_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn documents_merge(state: S<'_>, doc_ids: Vec<u32>, name: String, interleave: Option<bool>, reverse_second: Option<bool>) -> Result<DocState> {
     lock(&state.session)?.documents_merge_opts(&doc_ids, &name, interleave.unwrap_or(false), reverse_second.unwrap_or(false))
 }
 
 // ---------------------------------------------------------------- 오버레이·이미지
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn image_register(state: S<'_>, data_base64: String) -> Result<ImageInfo> {
     use base64::Engine as _;
     let bytes = base64::engine::general_purpose::STANDARD.decode(data_base64.trim()).map_err(|_| Error::invalid("이미지 데이터가 올바르지 않습니다"))?;
@@ -250,44 +250,44 @@ pub fn image_register(state: S<'_>, data_base64: String) -> Result<ImageInfo> {
     lock(&state.session)?.image_register(&bytes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn image_register_file(state: S<'_>, path: String) -> Result<ImageInfo> {
     let p = lock(&state.allow)?.check_read(&path)?;
     let bytes = std::fs::read(p)?;
     lock(&state.session)?.image_register(&bytes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn image_prepare(state: S<'_>, image_id: u32, remove_white: bool, threshold: Option<u8>, trim: bool) -> Result<ImageInfo> {
     lock(&state.session)?.image_prepare(image_id, remove_white, threshold.unwrap_or(235), trim)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn overlay_add(state: S<'_>, doc_id: u32, page_id: u64, overlay: Overlay) -> Result<Overlay> {
     lock(&state.session)?.overlay_add(doc_id, page_id, overlay)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn overlay_update(state: S<'_>, doc_id: u32, page_id: u64, overlay: Overlay) -> Result<Overlay> {
     lock(&state.session)?.overlay_update(doc_id, page_id, overlay)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn overlay_remove(state: S<'_>, doc_id: u32, page_id: u64, overlay_id: u64) -> Result<()> {
     lock(&state.session)?.overlay_remove(doc_id, page_id, overlay_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn overlay_clear(state: S<'_>, doc_id: u32, page_id: u64, only_masks: Option<bool>) -> Result<usize> {
     lock(&state.session)?.overlays_clear(doc_id, page_id, only_masks.unwrap_or(false))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn overlay_repeat(state: S<'_>, doc_id: u32, page_id: u64, overlay_id: u64, target: RepeatTarget) -> Result<Vec<u64>> {
     lock(&state.session)?.overlay_repeat(doc_id, page_id, overlay_id, target)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn overlay_get_images(state: S<'_>) -> Result<HashMap<u32, serde_json::Value>> {
     let s = lock(&state.session)?;
     Ok(s.images.iter().map(|(k, v)| (*k, serde_json::json!({"wPx": v.w, "hPx": v.h}))).collect())
@@ -295,63 +295,63 @@ pub fn overlay_get_images(state: S<'_>) -> Result<HashMap<u32, serde_json::Value
 
 // ---------------------------------------------------------------- 서명 보관함
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vault_list(state: S<'_>) -> Result<Vec<VaultItem>> {
     Ok(state.vault.list())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vault_add(state: S<'_>, name: String, kind: String, data_base64: String) -> Result<VaultItem> {
     use base64::Engine as _;
     let bytes = base64::engine::general_purpose::STANDARD.decode(data_base64.trim()).map_err(|_| Error::invalid("이미지 데이터가 올바르지 않습니다"))?;
     state.vault.add(&name, &kind, &bytes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vault_add_from_file(state: S<'_>, name: String, kind: String, path: String) -> Result<VaultItem> {
     let p = lock(&state.allow)?.check_read(&path)?;
     state.vault.add(&name, &kind, &std::fs::read(p)?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vault_rename(state: S<'_>, id: String, name: String) -> Result<VaultItem> {
     state.vault.rename(&id, &name)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vault_delete(state: S<'_>, id: String) -> Result<()> {
     state.vault.delete(&id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vault_clear(state: S<'_>) -> Result<usize> {
     state.vault.clear()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vault_use(state: S<'_>, id: String) -> Result<ImageInfo> {
     let png = state.vault.png(&id)?;
     lock(&state.session)?.image_register(&png)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vault_status(state: S<'_>) -> Result<VaultStatus> {
     Ok(state.vault.status())
 }
 
 // ---------------------------------------------------------------- 보기·검색
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn page_text(state: S<'_>, doc_id: u32, page_id: u64) -> Result<PageText> {
     lock(&state.session)?.page_text(doc_id, page_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn search_text(state: S<'_>, doc_id: u32, query: String, case_sensitive: Option<bool>) -> Result<SearchResult> {
     lock(&state.session)?.search_text(doc_id, &query, case_sensitive.unwrap_or(false))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_toc(state: S<'_>, doc_id: u32) -> Result<Vec<TocItem>> {
     lock(&state.session)?.get_toc(doc_id)
 }
@@ -363,7 +363,7 @@ pub struct TextLayer {
     has_text: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn scan_text_layers(state: S<'_>, doc_id: u32) -> Result<Vec<TextLayer>> {
     Ok(lock(&state.session)?.scan_text_layers(doc_id)?.into_iter().map(|(page_id, has_text)| TextLayer { page_id, has_text }).collect())
 }
@@ -395,12 +395,12 @@ pub async fn mask_find_pii(state: S<'_>, doc_id: u32, kinds: Vec<String>, page_i
     lock(&state.session)?.mask_find_pii(doc_id, &kinds, page_ids.as_deref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mask_apply(state: S<'_>, doc_id: u32, candidate_ids: Vec<u64>, color: Option<String>) -> Result<DocState> {
     lock(&state.session)?.mask_apply(doc_id, &candidate_ids, color.as_deref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mask_clear_candidates(state: S<'_>, doc_id: u32) -> Result<()> {
     lock(&state.session)?.mask_clear_candidates(doc_id)
 }
@@ -508,12 +508,12 @@ pub async fn print_pages(app: AppHandle, state: S<'_>, doc_id: u32, _page_ids: O
 
 // ---------------------------------------------------------------- OCR
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ocr_engines() -> Vec<EngineStatus> {
     ocr::engine_status(&CodexCli::new())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ocr_set_api_key(state: S<'_>, api_key: String) -> Result<()> {
     let k = api_key.trim().to_string();
     if k.is_empty() {
@@ -523,7 +523,7 @@ pub fn ocr_set_api_key(state: S<'_>, api_key: String) -> Result<()> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ocr_clear_api_key(state: S<'_>) -> Result<()> {
     state.wipe_secrets();
     Ok(())
@@ -566,7 +566,7 @@ pub async fn ocr_save_searchable_pdf(state: S<'_>, result_id: String, doc_id: u3
     Ok(SaveResult { path: p.display().to_string(), pages: s.ocr_results.get(&result_id).map(|r| r.pages.len()).unwrap_or(0), bytes: bytes.len() as u64, mode: "searchable_image".into(), verify: None, warnings: vec![] })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ocr_discard(state: S<'_>, result_id: String) -> Result<()> {
     lock(&state.session)?.ocr_results.remove(&result_id);
     Ok(())
@@ -574,12 +574,12 @@ pub fn ocr_discard(state: S<'_>, result_id: String) -> Result<()> {
 
 // ---------------------------------------------------------------- 설정·정보
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn settings_get(state: S<'_>) -> Result<Settings> {
     Ok(lock(&state.settings)?.clone())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn settings_set(state: S<'_>, settings: Settings) -> Result<Settings> {
     let saved = match &state.settings_path {
         Some(p) => modupdf_engine::settings::save(p, &settings)?,
@@ -598,7 +598,7 @@ pub struct AppInfo {
     pub repo: String,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn app_info(app: AppHandle) -> AppInfo {
     AppInfo { version: app.package_info().version.to_string(), os: std::env::consts::OS.to_string(), pdfium: modupdf_engine::rt::pdfium_version(), qpdf: qpdf::version(), repo: crate::updater::release_repo().to_string() }
 }
@@ -613,7 +613,7 @@ pub struct SelfTest {
 }
 
 /// 디버그 빌드에서 환경 변수 MODUPDF_SELFTEST_PDF / MODUPDF_SELFTEST_OUT 이 있으면 그 경로를 "사용자가 고른 것"으로 등록한다. 릴리스 빌드에서는 항상 꺼짐.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn debug_selftest(state: S<'_>) -> Result<SelfTest> {
     if !cfg!(debug_assertions) {
         return Ok(SelfTest { enabled: false, pdf: None, out: None });
@@ -633,7 +633,7 @@ pub fn debug_selftest(state: S<'_>) -> Result<SelfTest> {
     Ok(SelfTest { enabled: true, pdf, out })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn debug_report(app: AppHandle, report: String) {
     if cfg!(debug_assertions) {
         println!("SELFTEST-REPORT {report}");
@@ -642,7 +642,7 @@ pub fn debug_report(app: AppHandle, report: String) {
 }
 
 /// 디버그 빌드 전용: 자동 시험이 쓸 경로를 "사용자가 고른 것"으로 등록한다.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn debug_allow(state: S<'_>, files: Vec<String>, dirs: Vec<String>) -> Result<()> {
     if !cfg!(debug_assertions) || std::env::var("MODUPDF_E2E_JS").is_err() {
         return Err(Error::new("PATH_NOT_ALLOWED", "개발용 명령입니다"));
@@ -676,7 +676,7 @@ pub async fn debug_shot(name: String) -> Result<()> {
 }
 
 /// 디버그 빌드 전용: 자동 시험 로그를 MODUPDF_E2E_DIR/log.txt에 한 줄 덧붙인다.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn debug_log(msg: String) -> Result<()> {
     if !cfg!(debug_assertions) || std::env::var("MODUPDF_E2E_JS").is_err() {
         return Err(Error::new("PATH_NOT_ALLOWED", "개발용 명령입니다"));
@@ -688,7 +688,7 @@ pub fn debug_log(msg: String) -> Result<()> {
 }
 
 /// 디버그 빌드 전용: 자동 시험이 끝나면 앱을 닫는다.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn debug_exit(app: AppHandle) -> Result<()> {
     if !cfg!(debug_assertions) || std::env::var("MODUPDF_E2E_JS").is_err() {
         return Err(Error::new("PATH_NOT_ALLOWED", "개발용 명령입니다"));

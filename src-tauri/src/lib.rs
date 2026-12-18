@@ -8,7 +8,7 @@ use state::AppState;
 use tauri::{DragDropEvent, Emitter, Manager, RunEvent, WindowEvent};
 
 pub fn run() {
-    modupdf_engine::qpdf::sweep_stale_temp();
+    std::thread::spawn(modupdf_engine::qpdf::sweep_stale_temp);
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
