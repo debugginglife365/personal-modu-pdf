@@ -35,6 +35,28 @@ impl PageChars {
     }
 }
 
+/// OCR 단어 -> 글자별 상자(단어 상자를 글자 수로 가로 균등 분할). 줄이 바뀌면 줄바꿈 글자를 넣는다.
+fn chars_from_words(words: &[Word]) -> PageChars {
+    let (mut chars, mut rects) = (vec![], vec![]);
+    let mut prev: Option<Rect> = None;
+    for w in words {
+        let n = w.t.chars().count();
+        if n == 0 {
+            continue;
+        }
+        if let Some(p) = &prev {
+            chars.push(if same_line(p, &w.rect) { ' ' } else { '\n' });
+            rects.push(None);
+        }
+        for (i, ch) in w.t.chars().enumerate() {
+            chars.push(ch);
+            rects.push(Some(Rect { x: w.rect.x + w.rect.w * i as f32 / n as f32, y: w.rect.y, w: w.rect.w / n as f32, h: w.rect.h }));
+        }
+        prev = Some(w.rect);
+    }
+    PageChars { chars, rects }
+}
+
 fn same_line(a: &Rect, b: &Rect) -> bool {
     let (ca, cb) = (a.center().1, b.center().1);
     let h = a.h.min(b.h).max(1e-6);
@@ -96,7 +118,19 @@ pub fn chars_of_page(pg: &PdfPage) -> Result<PageChars> {
 
 impl Session {
     /// 쪽의 글자·상자. 빈 쪽은 None.
+    /// 문서에 적용한 OCR 단어가 있고 원본 쪽에 글자 층이 없으면 그 단어를 글자로 쓴다
     pub fn page_chars(&self, page: &Page) -> Result<Option<PageChars>> {
+        let base = self.base_chars(page)?;
+        if let Some(w) = &page.ocr {
+            if base.as_ref().map_or(true, |b| !b.has_text()) {
+                return Ok(Some(chars_from_words(w)));
+            }
+        }
+        Ok(base)
+    }
+
+    /// 원본 쪽(PDFium)에 있는 글자
+    pub fn base_chars(&self, page: &Page) -> Result<Option<PageChars>> {
         match page.src {
             PageSrc::Blank { .. } => Ok(None),
             PageSrc::Source { source, page: pi } => {

@@ -6,6 +6,7 @@ import { inv, errText } from './api.js';
 import { toast, openDlg, closeDlg, radios, val, errorDlg, sel1 } from './kit.js';
 import { thumbHTML, lazyThumbs } from './thumbs.js';
 import { runProgress } from './progress.js';
+import { mutate } from './docs.js';
 
 export const ENGINES = { windows: 'Windows 내장 OCR', local_http: '내 로컬 모델 (Ollama 등)', claude: 'Claude API 키', codex: 'Codex CLI' };
 const EXTERNAL = new Set(['claude', 'codex']);
@@ -131,9 +132,12 @@ function resultDlg(d, r) {
     title: '글자 인식 완료', sm: 1, onclose: () => { inv('ocr_discard', { resultId: r.resultId }).catch(() => {}); },
     body: `<p><b>${num(r.pages.length)}쪽</b>에서 글자 ${num(chars)}자를 읽었습니다.${r.failures.length ? ` <span style="color:var(--red)">${num(r.failures.length)}쪽은 실패했습니다.</span>` : ''}</p>${r.failures.length ? `<ul>${r.failures.slice(0, 5).map(f => `<li>${v.findIndex(p => p.id === f.pageId) + 1}쪽: ${esc(f.message)}</li>`).join('')}</ul>` : ''}
     ${first ? `<div class="preview" style="height:160px;user-select:text"><pre style="white-space:pre-wrap;margin:0;font:12px/1.5 inherit">${esc(first.text.slice(0, 1200))}</pre></div>` : '<p class="note warn">읽은 글자가 없습니다.</p>'}
-    <p class="sub">저장하기 전에는 결과가 이 앱의 메모리에만 있습니다.</p>`,
+    <p class="sub">${words ? '"이 문서에 적용"은 원본 쪽은 그대로 두고 보이지 않는 글자 층만 얹습니다. 바로 글자를 선택·검색할 수 있고, 평소처럼 저장하면 파일에 들어갑니다. ' : ''}저장하기 전에는 결과가 이 앱의 메모리에만 있습니다.</p>`,
     buttons: [{ t: '닫기' }, { t: '글자만 저장 (txt)', f: async () => { const p = await inv('pick_save_path', { suggestedName: stem(d.st.name) + '_OCR.txt', ext: 'txt' }).catch(() => null); if (!p) return; try { await inv('ocr_save_text', { resultId: r.resultId, path: p }); toast('텍스트 파일을 저장했습니다'); } catch (e) { errorDlg('저장하지 못했습니다', errText(e)); } } },
-      ...(words ? [{ t: '검색 가능한 새 PDF', c: 'pri', f: async () => { const p = await inv('pick_save_path', { suggestedName: stem(d.st.name) + '_검색가능.pdf', ext: 'pdf' }).catch(() => null); if (!p) return; const end = runProgress('PDF를 만드는 중', '쪽을 그림으로 다시 만들고 글자층을 입힙니다…', ['ocr']); try { const sr = await inv('ocr_save_searchable_pdf', { resultId: r.resultId, docId: d.id, path: p, dpi: 200 }); end(); toast(`검색 가능한 PDF를 저장했습니다 (${num(sr.pages)}쪽)`); } catch (e) { end(); errorDlg('저장하지 못했습니다', errText(e)); } } }] : [])],
+      ...(words ? [{ t: '이 문서에 적용', c: 'pri', f: async () => {
+        const ap = await mutate(d, 'ocr_apply', { resultId: r.resultId }); if (!ap) return;
+        closeDlg(); toast(`${num(ap.applied)}쪽에 글자 층을 얹었습니다. 이제 글자를 선택·검색할 수 있습니다${ap.skipped ? ` (이미 글자가 있는 ${num(ap.skipped)}쪽은 건너뜀)` : ''}`, '되돌리기', () => hooks.undo());
+      } }, { t: '검색 가능한 새 PDF', f: async () => { const p = await inv('pick_save_path', { suggestedName: stem(d.st.name) + '_검색가능.pdf', ext: 'pdf' }).catch(() => null); if (!p) return; const end = runProgress('PDF를 만드는 중', '쪽을 그림으로 다시 만들고 글자층을 입힙니다…', ['ocr']); try { const sr = await inv('ocr_save_searchable_pdf', { resultId: r.resultId, docId: d.id, path: p, dpi: 200 }); end(); toast(`검색 가능한 PDF를 저장했습니다 (${num(sr.pages)}쪽)`); } catch (e) { end(); errorDlg('저장하지 못했습니다', errText(e)); } } }] : [])],
   });
 }
 export { radios, val };

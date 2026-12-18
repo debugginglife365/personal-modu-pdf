@@ -386,6 +386,39 @@ impl Session {
         Ok(r.pages.iter().map(|p| p.text.trim_end().to_string()).collect::<Vec<_>>().join("\n\n"))
     }
 
+    /// OCR 결과를 열려 있는 문서에 적용한다: 원본 쪽은 그대로 두고, 저장할 때 보이지 않는 글자 층만 얹는다.
+    /// 이미 글자가 있는 쪽은 건너뛴다. 한 단계로 되돌릴 수 있다.
+    pub fn ocr_apply(&mut self, result_id: &str, doc: u32) -> Result<OcrApplied> {
+        let res = self.ocr_results.get(result_id).ok_or_else(|| Error::invalid("OCR 결과가 없습니다"))?.clone();
+        if res.pages.iter().all(|p| p.words.as_ref().map_or(true, |w| w.is_empty())) {
+            return Err(Error::invalid("이 엔진은 단어 위치를 주지 않아 문서에 적용할 수 없습니다. 텍스트로 저장하세요."));
+        }
+        let mut todo: Vec<(u64, Vec<Word>)> = vec![];
+        let mut skipped = 0;
+        for rp in &res.pages {
+            let Some(words) = rp.words.as_ref().filter(|w| !w.is_empty()) else { continue };
+            let page = self.find_page(doc, rp.page_id)?.clone();
+            if self.base_chars(&page)?.map_or(false, |c| c.has_text()) {
+                skipped += 1;
+                continue;
+            }
+            todo.push((rp.page_id, words.clone()));
+        }
+        if todo.is_empty() {
+            return Err(Error::invalid("적용할 쪽이 없습니다. 인식한 쪽에 이미 글자가 있습니다."));
+        }
+        let applied = todo.len();
+        self.edit(doc, |pages| {
+            for (pid, words) in &todo {
+                let p = pages.iter_mut().find(|p| p.id == *pid).ok_or_else(|| Error::no_page(*pid))?;
+                let conv: Vec<Word> = words.iter().map(|w| Word { t: w.t.clone(), rect: crate::render::display_to_page(p, &w.rect) }).collect();
+                p.ocr = Some(conv);
+            }
+            Ok(())
+        })?;
+        Ok(OcrApplied { doc: self.state(doc)?, applied, skipped })
+    }
+
     /// 단어 상자가 있는 결과로 "검색 가능한 PDF"를 만든다: 쪽을 이미지로 다시 그리고 보이지 않는 글자층을 얹는다.
     pub fn ocr_searchable_pdf(&self, result_id: &str, doc: u32, dpi: u32) -> Result<Vec<u8>> {
         let r = self.ocr_results.get(result_id).ok_or_else(|| Error::invalid("OCR 결과가 없습니다"))?;
@@ -404,6 +437,30 @@ impl Session {
         }
         Ok(write_image_pdf(&out))
     }
+}
+
+/// 문서에 적용한 OCR 단어를 현재 화면 좌표(회전·자르기 반영)로 돌려준다. 자르기로 밖에 나간 단어는 뺀다.
+pub fn display_words(p: &Page) -> Vec<TextWord> {
+    let Some(ws) = &p.ocr else { return vec![] };
+    ws.iter()
+        .filter_map(|w| {
+            let r = crate::render::page_to_display(p, &w.rect);
+            let (cx, cy) = r.center();
+            if (0.0..=1.0).contains(&cx) && (0.0..=1.0).contains(&cy) {
+                Some(TextWord { text: w.t.clone(), rect: r })
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OcrApplied {
+    pub doc: DocState,
+    pub applied: usize,
+    pub skipped: usize,
 }
 
 /// 세션 잠금 없이 엔진을 호출한다. 한 쪽이 실패해도 나머지는 계속한다.

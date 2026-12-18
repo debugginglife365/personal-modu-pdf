@@ -567,6 +567,11 @@ pub async fn ocr_save_searchable_pdf(state: S<'_>, result_id: String, doc_id: u3
 }
 
 #[tauri::command(async)]
+pub fn ocr_apply(state: S<'_>, result_id: String, doc_id: u32) -> Result<modupdf_engine::ocr::OcrApplied> {
+    lock(&state.session)?.ocr_apply(&result_id, doc_id)
+}
+
+#[tauri::command(async)]
 pub fn ocr_discard(state: S<'_>, result_id: String) -> Result<()> {
     lock(&state.session)?.ocr_results.remove(&result_id);
     Ok(())

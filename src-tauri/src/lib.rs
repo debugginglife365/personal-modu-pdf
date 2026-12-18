@@ -168,6 +168,7 @@ pub fn run() {
             commands::ocr_run,
             commands::ocr_save_text,
             commands::ocr_save_searchable_pdf,
+            commands::ocr_apply,
             commands::ocr_discard,
             commands::settings_get,
             commands::settings_set,

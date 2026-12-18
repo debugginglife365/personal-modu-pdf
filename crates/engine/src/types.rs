@@ -230,6 +230,12 @@ pub struct Page {
     pub w_pt: f32,
     pub h_pt: f32,
     pub has_mask: bool,
+    /// 문서에 적용한 OCR 단어(쪽 좌표: 회전·자르기 전 0~1). 저장할 때 보이지 않는 글자 층으로 얹는다.
+    #[serde(skip)]
+    pub ocr: Option<Vec<Word>>,
+    /// 화면에 알리는 표시(단어 자체는 화면으로 보내지 않는다)
+    #[serde(default)]
+    pub has_ocr: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -282,7 +288,7 @@ pub struct DocWarning {
     pub message: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Word {
     pub t: String,
     pub rect: Rect,

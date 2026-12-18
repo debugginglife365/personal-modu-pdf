@@ -131,6 +131,14 @@ pub fn encrypt(input: &Path, output: &Path, user: &str, owner: &str) -> Result<(
     check(code, &msg, "암호 설정")
 }
 
+/// base의 각 쪽 위에 layer의 같은 번호 쪽을 겹친다(보이는 쪽 방향 기준으로 맞춘다)
+pub fn overlay(base: &Path, layer: &Path, output: &Path) -> Result<()> {
+    let mut c = cmd()?;
+    c.arg(base).arg("--overlay").arg(layer).arg("--").arg(output);
+    let (code, msg) = run(&mut c)?;
+    check(code, &msg, "글자 층 얹기")
+}
+
 pub fn optimize(input: &Path, output: &Path) -> Result<()> {
     let mut c = cmd()?;
     c.args(["--object-streams=generate", "--recompress-flate", "--compression-level=9", "--stream-data=compress", "--"]).arg(input).arg(output);

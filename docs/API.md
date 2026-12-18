@@ -284,6 +284,7 @@ type OcrResult = {
 | `ocr_plan` | `docId, pageIds?: number[], config: OcrEngineConfig, dpi?: number(기본 200)` | `OcrPlan`. 아직 아무것도 보내지 않음. `localhost`/`127.0.0.1`/`::1`이 아닌 `local_http` 주소는 `external=true` |
 | `ocr_run` | `planId, confirmed: boolean` | `OcrResult`. `external=true`인데 `confirmed=false`면 `CONFIRM_REQUIRED`. 진행 이벤트 `ocr-progress { planId, done, total }`. 계획의 `pageIds`만 처리 |
 | `ocr_save_text` | `resultId, path` | `void` txt 저장(허용 경로) |
+| `ocr_apply` | `resultId, docId` | `{ doc: DocState, applied, skipped }` — 단어 상자가 있는 OCR 결과를 열린 문서에 적용(원본 쪽 그대로, 저장 때 보이지 않는 글자층만 얹음). 이미 글자가 있는 쪽은 건너뜀, 한 단계로 되돌릴 수 있고 쪽에는 `hasOcr` 표시만 옴. 가림상자가 있는 쪽은 저장 때 글자층을 넣지 않음 |
 | `ocr_save_searchable_pdf` | `resultId, docId, path, dpi?` | `SaveResult` — 단어 상자가 있는 결과(windows 엔진)로 이미지 쪽 + 보이지 않는 글자층 PDF 생성(원본 쪽을 이미지로 다시 만들며 가림상자도 반영) |
 | `ocr_discard` | `resultId` | `void` 결과 메모리 폐기 |
 

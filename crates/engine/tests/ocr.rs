@@ -176,6 +176,92 @@ fn searchable_pdf_from_words_and_text_export() {
     assert_eq!(s.ocr_searchable_pdf("x", d.id, 100).unwrap_err().code, "INVALID_ARG");
 }
 
+fn fake_ocr_result(s: &mut Session, doc: u32) -> OcrResult {
+    let plan = s.ocr_plan(doc, None, OcrEngineConfig::Windows { lang: None }, None).unwrap();
+    let job = s.ocr_prepare(&plan.plan_id, false).unwrap();
+    let res = execute_with(&FakeEngine, job.result_id.clone(), &job.images, &|_, _| {}).unwrap();
+    s.ocr_store(res.clone());
+    res
+}
+
+fn normal_save(s: &Session, doc: u32) -> modupdf_engine::save::Built {
+    let o = SaveOptions { mode: SaveMode::Normal, ..Default::default() };
+    s.build_pdf(doc, &o, None, &|_, _| {}).unwrap()
+}
+
+#[test]
+fn ocr_apply_gives_text_at_once_and_undo_removes_it() {
+    let mut s = Session::new();
+    let d = scan_doc(&mut s);
+    let res = fake_ocr_result(&mut s, d.id);
+    assert!(!s.page_text(d.id, d.pages[0].id).unwrap().has_text_layer);
+    let a = s.ocr_apply(&res.result_id, d.id).unwrap();
+    assert_eq!((a.applied, a.skipped), (2, 0));
+    assert!(a.doc.can_undo);
+    // 적용하자마자 글자 선택·검색이 된다
+    let pt = s.page_text(d.id, d.pages[0].id).unwrap();
+    assert!(pt.has_text_layer && pt.words.len() >= 2, "{pt:?}");
+    assert_eq!(s.search_text(d.id, "가짜", false).unwrap().hits.len(), 2);
+    assert!(s.scan_text_layers(d.id).unwrap().iter().all(|(_, has)| *has), "글자 층 없는 쪽 표시가 사라져야 한다");
+    // 한 단계로 되돌린다
+    s.undo(d.id).unwrap();
+    assert!(!s.page_text(d.id, d.pages[0].id).unwrap().has_text_layer);
+    // 단어 위치를 주지 않는 엔진 결과는 적용할 수 없다
+    s.ocr_store(OcrResult { result_id: "x".into(), engine: "claude".into(), pages: vec![OcrPageResult { page_id: d.pages[0].id, text: "t".into(), words: None }], failures: vec![] });
+    assert_eq!(s.ocr_apply("x", d.id).unwrap_err().code, "INVALID_ARG");
+}
+
+#[test]
+fn ocr_apply_save_keeps_pages_and_places_text_after_rotate_and_crop() {
+    let mut s = Session::new();
+    let d = scan_doc(&mut s);
+    let res = fake_ocr_result(&mut s, d.id);
+    s.ocr_apply(&res.result_id, d.id).unwrap();
+    // 회전 없는 저장: 글자 층이 얹히고 원본 쪽 그대로(이미지로 다시 만들지 않음)
+    let b = normal_save(&s, d.id);
+    assert_eq!(b.mode, "normal");
+    let re = open(&mut s, "applied.pdf", b.bytes.clone());
+    assert_eq!(re.pages.len(), 2);
+    let hit = s.search_text(re.id, "가짜", false).unwrap();
+    assert_eq!(hit.hits.len(), 2, "{hit:?}");
+    let r = hit.hits[0].rects[0];
+    assert!((r.x - 0.1).abs() < 0.03 && (r.y - 0.1).abs() < 0.04, "회전 없음 {r:?}");
+    let before = render_gray(&s, d.id, d.pages[0].id, 1.0, false);
+    let after = render_gray(&s, re.id, re.pages[0].id, 1.0, false);
+    let diff = before.pixels().zip(after.pixels()).filter(|(a, b)| (a[0] as i32 - b[0] as i32).abs() > 40).count();
+    assert!((diff as f32) < before.pixels().count() as f32 * 0.01, "글자 층이 화면에 보이면 안 된다: {diff}");
+    // 적용한 뒤에 회전·자르기를 해도 글자는 보이는 쪽 위치에 맞게 나온다
+    let pid = d.pages[0].id;
+    s.pages_rotate(d.id, &[pid], 90).unwrap();
+    s.pages_crop(d.id, &[pid], Some(Margins { l: 0.05, t: 0.02, r: 0.1, b: 0.03 })).unwrap();
+    let page = s.state(d.id).unwrap().pages.into_iter().find(|p| p.id == pid).unwrap();
+    let w0 = page.ocr.as_ref().unwrap()[0].clone();
+    let want = modupdf_engine::render::page_to_display(&page, &w0.rect);
+    let b2 = normal_save(&s, d.id);
+    let re2 = open(&mut s, "applied-rot.pdf", b2.bytes);
+    let hit2 = s.search_text(re2.id, &w0.t, false).unwrap();
+    let got = hit2.hits.iter().find(|h| h.page_id == re2.pages[0].id).expect("첫 쪽에서 찾아야 함").rects[0];
+    assert!((got.x - want.x).abs() < 0.03 && (got.y - want.y).abs() < 0.03 && (got.w - want.w).abs() < 0.04, "회전·자르기 뒤 위치 want {want:?} got {got:?}");
+}
+
+#[test]
+fn ocr_text_is_not_added_on_masked_pages() {
+    let mut s = Session::new();
+    let d = scan_doc(&mut s);
+    let res = fake_ocr_result(&mut s, d.id);
+    s.ocr_apply(&res.result_id, d.id).unwrap();
+    let m: Overlay = serde_json::from_str(r#"{"type":"mask","rect":{"x":0.1,"y":0.1,"w":0.3,"h":0.1}}"#).unwrap();
+    s.overlay_add(d.id, d.pages[1].id, m).unwrap();
+    // 가림상자가 있으면 안전 방식(이미지)으로 저장된다. 가린 쪽에는 글자 층이 없고 다른 쪽에는 있다
+    let b = s.build_pdf(d.id, &SaveOptions::default(), None, &|_, _| {}).unwrap();
+    assert_eq!(b.mode, "safe_image");
+    assert!(b.warnings.iter().any(|w| w.contains("가림상자")), "{:?}", b.warnings);
+    let re = open(&mut s, "masked.pdf", b.bytes);
+    let hits = s.search_text(re.id, "가짜", false).unwrap().hits;
+    assert!(hits.iter().any(|h| h.page_id == re.pages[0].id), "가리지 않은 쪽에는 글자 층이 있어야 함");
+    assert!(!hits.iter().any(|h| h.page_id == re.pages[1].id), "가린 쪽에는 글자가 없어야 함");
+}
+
 #[cfg(not(windows))]
 #[test]
 fn windows_engine_unavailable_on_linux() {

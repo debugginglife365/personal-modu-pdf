@@ -103,6 +103,7 @@ impl Session {
             }
         };
         let total = pages.len();
+        let mut ocr_skipped = 0usize;
         let mut warnings: Vec<String> = vec![];
         let start = opts.page_numbers.as_ref().map(|n| n.start_at).unwrap_or(1);
 
@@ -125,11 +126,20 @@ impl Session {
                     let (w, h) = (img.width(), img.height());
                     (encode(&img, Fmt::Jpg, quality)?, w, h)
                 };
-                imgs.push(ImgPage { jpeg, w_px: wpx, h_px: hpx, gray, w_pt, h_pt, words: vec![], place: None });
+                // 가림상자가 있는 쪽에는 인식한 글자 층을 넣지 않는다(가린 글자가 남지 않게)
+                let masked = p.overlays.iter().any(|o| o.is_mask());
+                if masked && p.ocr.is_some() {
+                    ocr_skipped += 1;
+                }
+                let words = if masked { vec![] } else { crate::ocr::display_words(p) };
+                imgs.push(ImgPage { jpeg, w_px: wpx, h_px: hpx, gray, w_pt, h_pt, words, place: None });
                 // 이미 이미지로 만들었으니 조립용 문서의 쪽은 메모리 절약을 위해 그대로 둔다(문서는 곧 버려짐)
                 progress(i + 1, total);
             }
             warnings.extend(c.warnings.clone());
+            if ocr_skipped > 0 {
+                warnings.push(format!("가림상자가 있는 {ocr_skipped}쪽에는 인식한 글자 층을 넣지 않았습니다"));
+            }
             let out = write_image_pdf(&imgs);
             let verify = if has_mask {
                 let secrets = self.secrets_under_masks(&pages)?;
@@ -154,7 +164,8 @@ impl Session {
                 progress(i + 1, total);
             }
             warnings.extend(c.warnings.clone());
-            (c.doc.save_to_bytes()?, None)
+            let out = add_ocr_layers(c.doc.save_to_bytes()?, &pages, &mut warnings)?;
+            (out, None)
         };
         let mode = if safe { "safe_image" } else { "normal" };
 
@@ -183,6 +194,28 @@ impl Session {
         write_atomic(path, &b.bytes)?;
         Ok(SaveResult { path: path.display().to_string(), pages: b.pages, bytes: b.bytes.len() as u64, mode: b.mode.to_string(), verify: b.verify, warnings: b.warnings })
     }
+}
+
+/// 문서에 적용한 OCR 단어를 보이지 않는 글자 층으로 원본 쪽 위에 얹는다(qpdf 겹치기). 적용한 쪽이 없으면 그대로 돌려준다.
+fn add_ocr_layers(bytes: Vec<u8>, pages: &[Page], warnings: &mut Vec<String>) -> Result<Vec<u8>> {
+    let layers: Vec<(f32, f32, Vec<crate::imagepdf::TextWord>)> = pages
+        .iter()
+        .map(|p| {
+            let (w, h) = display_size(p);
+            (w, h, crate::ocr::display_words(p))
+        })
+        .collect();
+    if layers.iter().all(|l| l.2.is_empty()) {
+        return Ok(bytes);
+    }
+    if !qpdf::available() {
+        warnings.push("qpdf가 없어 인식한 글자 층을 넣지 못했습니다".into());
+        return Ok(bytes);
+    }
+    let layer = crate::imagepdf::write_text_layer_pdf(&layers);
+    let l = qpdf::TempFile::new("ocr-layer");
+    l.write(&layer)?;
+    qpdf_pipe(&bytes, |i, o| qpdf::overlay(i, l.path(), o))
 }
 
 fn copts_single<'a>(o: &ComposeOpts<'a>) -> ComposeOpts<'a> {

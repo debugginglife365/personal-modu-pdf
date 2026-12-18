@@ -50,6 +50,15 @@ fn f(x: f32) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// 이미지 없이 보이지 않는 글자 층만 있는 PDF(qpdf로 원본 위에 겹치기용). 각 항목은 (쪽 너비 pt, 높이 pt, 단어들).
+pub fn write_text_layer_pdf(pages: &[(f32, f32, Vec<TextWord>)]) -> Vec<u8> {
+    let v: Vec<ImgPage> = pages
+        .iter()
+        .map(|(w, h, words)| ImgPage { jpeg: vec![], w_px: 0, h_px: 0, gray: false, w_pt: *w, h_pt: *h, words: words.iter().map(|t| TextWord { text: t.text.clone(), rect: t.rect }).collect(), place: None })
+        .collect();
+    write_image_pdf(&v)
+}
+
 pub fn write_image_pdf(pages: &[ImgPage]) -> Vec<u8> {
     let mut w = W { buf: b"%PDF-1.5\n%\xE2\xE3\xCF\xD3\n".to_vec(), offs: vec![] };
     let catalog = w.reserve();
@@ -73,13 +82,20 @@ pub fn write_image_pdf(pages: &[ImgPage]) -> Vec<u8> {
         let page = w.reserve();
         let content = w.reserve();
         let img = w.reserve();
+        let has_img = !p.jpeg.is_empty();
         kids.push(page);
         let cs = if p.gray { "/DeviceGray" } else { "/DeviceRGB" };
         let imgdict = format!("/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace {} /BitsPerComponent 8 /Filter /DCTDecode", p.w_px, p.h_px, cs);
-        w.fill(img, &W::stream(&imgdict, &p.jpeg));
+        if has_img {
+            w.fill(img, &W::stream(&imgdict, &p.jpeg));
+        } else {
+            w.fill(img, b"null");
+        }
         let mut c = String::new();
         let (px, py, pw, ph) = p.place.unwrap_or((0.0, 0.0, p.w_pt, p.h_pt));
-        let _ = write!(c, "q {} 0 0 {} {} {} cm /Im0 Do Q\n", f(pw), f(ph), f(px), f(py));
+        if has_img {
+            let _ = write!(c, "q {} 0 0 {} {} {} cm /Im0 Do Q\n", f(pw), f(ph), f(px), f(py));
+        }
         if !p.words.is_empty() {
             c.push_str("BT 3 Tr\n");
             for wd in &p.words {
@@ -98,7 +114,9 @@ pub fn write_image_pdf(pages: &[ImgPage]) -> Vec<u8> {
             c.push_str("ET\n");
         }
         w.fill(content, &W::stream("", c.as_bytes()));
-        let res = if any_text { format!("/Resources << /XObject << /Im0 {img} 0 R >> /Font << /F1 {font_obj} 0 R >> >>") } else { format!("/Resources << /XObject << /Im0 {img} 0 R >> >>") };
+        let xo = if has_img { format!("/XObject << /Im0 {img} 0 R >> ") } else { String::new() };
+        let fo = if any_text { format!("/Font << /F1 {font_obj} 0 R >> ") } else { String::new() };
+        let res = format!("/Resources << {xo}{fo}>>");
         w.fill(page, format!("<< /Type /Page /Parent {pages_obj} 0 R /MediaBox [0 0 {} {}] {res} /Contents {content} 0 R >>", f(p.w_pt), f(p.h_pt)).as_bytes());
     }
     let kids_s: String = kids.iter().map(|k| format!("{k} 0 R")).collect::<Vec<_>>().join(" ");

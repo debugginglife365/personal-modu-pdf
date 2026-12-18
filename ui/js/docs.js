@@ -82,7 +82,10 @@ export async function mutate(d, cmd, args, o = {}) {
   let r;
   try { r = await inv(cmd, { docId: d.id, ...args }); } catch (e) { toast(errText(e), null, null, 5000); await refresh(d, true); return null; }
   const st = r && r.doc ? r.doc : r;
+  const ocrSig = x => x.pages.map(p => (p.hasOcr ? 1 : 0)).join('');
+  const hadOcr = ocrSig(d.st);
   setDocState(d, st);
+  if (ocrSig(d.st) !== hadOcr) clearTextCache(d.id);   // 글자 층이 생기거나(적용) 사라지면(되돌리기) 글자 선택층을 다시 읽는다
   if (!o.keepCands) d.cands = null;
   if (!o.quiet) hooks.render();
   return r;

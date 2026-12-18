@@ -92,6 +92,44 @@ pub fn display_size(p: &Page) -> (f32, f32) {
     }
 }
 
+fn rect_from_corners(a: (f32, f32), b: (f32, f32)) -> Rect {
+    Rect { x: a.0.min(b.0), y: a.1.min(b.1), w: (a.0 - b.0).abs(), h: (a.1 - b.1).abs() }
+}
+
+/// 화면(회전·자르기가 적용된 0~1) 사각형 -> 쪽 좌표(회전·자르기 전 0~1)
+pub fn display_to_page(p: &Page, r: &Rect) -> Rect {
+    let pt = |u: f32, v: f32| -> (f32, f32) {
+        let (cx, cy) = match p.rot % 360 {
+            90 => (v, 1.0 - u),
+            180 => (1.0 - u, 1.0 - v),
+            270 => (1.0 - v, u),
+            _ => (u, v),
+        };
+        match &p.crop {
+            Some(c) => (c.l + cx * (1.0 - c.l - c.r), c.t + cy * (1.0 - c.t - c.b)),
+            None => (cx, cy),
+        }
+    };
+    rect_from_corners(pt(r.x, r.y), pt(r.right(), r.bottom()))
+}
+
+/// 쪽 좌표(회전·자르기 전) 사각형 -> 화면(회전·자르기 적용) 좌표. display_to_page의 반대
+pub fn page_to_display(p: &Page, r: &Rect) -> Rect {
+    let pt = |x: f32, y: f32| -> (f32, f32) {
+        let (cx, cy) = match &p.crop {
+            Some(c) => ((x - c.l) / (1.0 - c.l - c.r).max(1e-6), (y - c.t) / (1.0 - c.t - c.b).max(1e-6)),
+            None => (x, y),
+        };
+        match p.rot % 360 {
+            90 => (1.0 - cy, cx),
+            180 => (1.0 - cx, 1.0 - cy),
+            270 => (cy, 1.0 - cx),
+            _ => (cx, cy),
+        }
+    };
+    rect_from_corners(pt(r.x, r.y), pt(r.right(), r.bottom()))
+}
+
 pub fn apply_adjust(img: &mut RgbaImage, a: &Adjust) {
     let b = a.brightness.clamp(-1.0, 1.0) * 255.0;
     let c255 = a.contrast.clamp(-1.0, 1.0) * 255.0;

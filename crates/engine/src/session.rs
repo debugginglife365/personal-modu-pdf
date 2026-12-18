@@ -232,6 +232,8 @@ impl Session {
                 w_pt: *w,
                 h_pt: *h,
                 has_mask: false,
+                ocr: None,
+                has_ocr: false,
             })
             .collect()
     }
@@ -357,12 +359,13 @@ impl Session {
 
     // ---------- 편집 공통 ----------
 
-    fn edit<R>(&mut self, id: u32, f: impl FnOnce(&mut Vec<Page>) -> Result<R>) -> Result<R> {
+    pub(crate) fn edit<R>(&mut self, id: u32, f: impl FnOnce(&mut Vec<Page>) -> Result<R>) -> Result<R> {
         let d = self.docs.get_mut(&id).ok_or_else(|| Error::no_doc(id))?;
         let snapshot = d.pages.clone();
         let r = f(&mut d.pages)?;
         for p in d.pages.iter_mut() {
             p.has_mask = p.overlays.iter().any(|o| o.is_mask());
+            p.has_ocr = p.ocr.is_some();
         }
         d.undo.push(snapshot);
         if d.undo.len() > UNDO_LIMIT {
@@ -569,7 +572,7 @@ impl Session {
         let ids: Vec<u64> = (0..count).map(|_| self.new_id()).collect();
         let new: Vec<Page> = ids
             .iter()
-            .map(|i| Page { id: *i, src: PageSrc::Blank { w_pt: w, h_pt: h }, rot: 0, deleted: false, crop: None, adjust: None, overlays: vec![], w_pt: w, h_pt: h, has_mask: false })
+            .map(|i| Page { id: *i, src: PageSrc::Blank { w_pt: w, h_pt: h }, rot: 0, deleted: false, crop: None, adjust: None, overlays: vec![], w_pt: w, h_pt: h, has_mask: false, ocr: None, has_ocr: false })
             .collect();
         self.insert_pages(id, before, new)?;
         Ok((self.state(id)?, ids))

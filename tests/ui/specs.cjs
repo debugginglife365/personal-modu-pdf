@@ -435,4 +435,26 @@ test('38 글자 선택: 선택 도구에서 글자를 끌면 선택되고 복사
   assert.ok(got.trim().length > 0, '끌었는데 선택된 글자가 없다');
 }));
 
+test('39 OCR 결과를 열린 문서에 바로 적용: 새 파일 없이 글자 선택·검색이 시작된다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app, '/t/scan.pdf');
+  assert.strictEqual(await page.locator('.pbox .tl span').count(), 0, '스캔 문서는 처음엔 선택할 글자가 없다');
+  await page.click('#tool [data-act=moreMenu]'); await page.click('#menu >> text=글자 인식'); await page.waitForSelector('#modal .dlg');
+  await page.check('[name=eng][value=windows]'); await page.click('#db1'); await page.waitForSelector('#modal >> text=글자 인식 완료');
+  assert.strictEqual(await page.locator('#modal button:has-text("이 문서에 적용")').count(), 1);
+  assert.strictEqual(await page.locator('#modal button:has-text("검색 가능한 새 PDF")').count(), 1, '새 파일로 내보내는 길도 그대로');
+  await page.click('#modal button:has-text("이 문서에 적용")'); await sleep(600);
+  assert.strictEqual(await cnt(app, 'ocr_apply'), 1);
+  assert.strictEqual(await cnt(app, 'ocr_save_searchable_pdf'), 0, '새 파일 저장창 없이 적용된다');
+  assert.strictEqual(await page.locator('#modal .dlg').count(), 0, '적용하면 창이 닫힌다');
+  assert.match(await toastText(page), /글자 층을 얹었습니다/);
+  // 글자 층이 생겨 끌어서 선택·복사할 수 있다
+  await page.waitForSelector('.pbox.textmode .tl span'); await sleep(300);
+  const sp = page.locator('.pbox.textmode .tl span'); assert.ok(await sp.count() >= 2);
+  const a = await sp.nth(0).boundingBox(), b = await sp.nth(1).boundingBox();
+  await page.mouse.move(a.x + 1, a.y + a.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x + b.width - 1, b.y + b.height / 2, { steps: 8 }); await page.mouse.up(); await sleep(150);
+  assert.ok((await page.evaluate(() => getSelection().toString())).trim().length > 0, '적용한 글자를 끌어 선택할 수 있어야 한다');
+  // 단어 위치를 주지 않는 엔진(로컬 모델 등)은 문서 적용 버튼이 없다
+}));
+
 module.exports = T;
