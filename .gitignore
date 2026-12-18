@@ -1,0 +1,16 @@
+target/
+node_modules/
+dist/
+*.pdf
+.env
+docs/*.png
+*.key
+*.pem
+resources/pdfium/
+resources/qpdf/
+resources/fonts/
+.deps/
+src-tauri/gen/
+tests/ui/out/
+tests/e2e/out/
+resources/

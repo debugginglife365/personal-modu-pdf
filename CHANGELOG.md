@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0 (2026-12-18)
+- UI: ported the approved mockup (viewer with virtualized continuous scroll, page organize with
+  pointer-event drag/marquee, mask, sign, all-tools page, save/verify, split/merge/convert, OCR
+  plan-confirm flow, settings, update button flow). Keyboard shortcuts use `event.code` so they
+  work under Korean IME; WebView2 defaults (F5, Ctrl+P, ...) are replaced by app actions.
+- Engine/API: `pages_reverse`, `overlay_clear`, mosaic mask color, interleaved merge,
+  `allow_recent`, `drag-over` event, `update_download` split from `update_install`.
+- First version: viewer, merge/split/rotate/delete/reorder/extract, crop, N-up,
+  blank page detection, masking (safe image save with verification), signature/stamp/
+  text/check/highlight overlays, local encrypted signature vault (Windows DPAPI),
+  image to PDF and back, text export, password set/remove, hidden element inspection,
+  watermark, page numbers, compression, scan adjustment, search, TOC, print, OCR
+  (Windows built-in, local server, Claude API, Codex CLI), button-triggered updates.

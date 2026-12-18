@@ -1,0 +1,27 @@
+//! ModuPDF 엔진: 100% 로컬 PDF 처리 (PDFium + qpdf). UI와 무관하며 단위·통합 시험이 가능하다.
+pub mod compose;
+pub mod error;
+pub mod fonts;
+pub mod imagepdf;
+pub mod mask;
+pub mod net;
+pub mod ocr;
+pub mod qpdf;
+pub mod pii;
+pub mod render;
+pub mod rt;
+pub mod save;
+pub mod session;
+pub mod settings;
+pub mod split;
+pub mod text;
+pub mod tools;
+#[doc(hidden)]
+pub mod testutil;
+pub mod types;
+pub mod vault;
+#[cfg(windows)]
+pub mod winocr;
+
+pub use error::{Error, Result};
+pub use session::Session;

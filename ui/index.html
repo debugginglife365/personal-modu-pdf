@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모두의 PDF</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <div id="title"></div>
+  <div id="tool"></div>
+  <div id="body">
+    <div id="side"></div>
+    <div id="stagewrap"><div id="stage" tabindex="0"></div></div>
+    <div id="insp"></div>
+  </div>
+  <div id="status"></div>
+</div>
+<button id="fsexit" class="pri">전체 화면 끝내기 (Esc)</button>
+<div id="tip" role="tooltip"></div>
+<div id="menu" role="menu"></div>
+<div id="modal"></div>
+<div id="update" role="dialog" aria-label="업데이트"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="filedrop"><div id="fd-new">여기에 놓으면 새 탭으로 열기</div><div id="fd-label"></div></div>
+<div id="printarea" aria-hidden="true"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

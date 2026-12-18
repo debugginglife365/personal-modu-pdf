@@ -1,0 +1,26 @@
+ModuPDF third-party notices
+===========================
+
+ModuPDF itself is MIT licensed (see LICENSE). It bundles or links the following
+components. Full license texts ship in the installer under "licenses/".
+
+Bundled binaries
+- PDFium (pdfium.dll), https://pdfium.googlesource.com/pdfium/ , built by
+  bblanchon/pdfium-binaries. License: BSD-3-Clause / Apache-2.0 (PDFium and
+  its bundled third-party libraries such as FreeType, libjpeg-turbo, zlib,
+  lcms2, OpenJPEG, ICU; see the licenses folder shipped with the binaries).
+- qpdf (qpdf.exe and DLLs), https://github.com/qpdf/qpdf . License: Apache-2.0.
+
+Rust crates (non-exhaustive; run `cargo license` for the full list)
+- tauri, tauri-plugin-dialog, tauri-plugin-updater: MIT or Apache-2.0
+- pdfium-render: MIT or Apache-2.0
+- image, fontdue, regex, serde, serde_json, thiserror, base64, getrandom,
+  ureq, tempfile, opener: MIT and/or Apache-2.0
+- windows (windows-rs): MIT or Apache-2.0
+
+Fonts
+- No font is bundled. Korean text stamping uses the Windows system font
+  "Malgun Gothic" (malgun.ttf) found on the user's PC; it is not redistributed.
+
+Not used
+- MuPDF (AGPL) is intentionally not used.

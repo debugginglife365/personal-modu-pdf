@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "../resources/pdfium/": "pdfium/",
+      "../resources/qpdf/": "qpdf/",
+      "../resources/licenses/": "licenses/"
+    }
+  }
+}
