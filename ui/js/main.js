@@ -12,7 +12,7 @@ import { editDown, selectObj, delObj, dupObj, everyPage, placeVisible } from './
 import { maskInspector, autoFind, wordFind, candToggle, candSet, candCancel, applyCands, clearPageMasks, setMaskColor } from './mask.js';
 import { signInspector, loadVault, vaultDown, vaultDel, vaultClear, dlgSign, vaultActivate } from './sign.js';
 import { toolsHTML, bindTools, runTool } from './tools.js';
-import { dlgMerge, dlgSplit, dlgImg2Pdf, dlgPdf2Img, dlgPrint } from './convert.js';
+import { dlgMerge, dlgSplit, dlgImg2Pdf, dlgPdf2Img, dlgPrint, listDrop } from './convert.js';
 import { dlgSave, extractPages } from './save.js';
 import { dlgOcr, loadEngines } from './ocr.js';
 import { dlgSettings, dlgHelp, dlgReleases, applyTheme, privacy } from './settings.js';
@@ -181,15 +181,16 @@ function dropPoint(x, y) {
   if (!items.length) return { mode: 'insert', at: 0 };
   return { mode: 'insert', ...nearest(items, x, y, horiz) };
 }
-function endDrop() { dropAt = null; $('#filedrop').style.display = 'none'; insLine(null); }
+function endDrop() { listDrop.clear(); dropAt = null; $('#filedrop').style.display = 'none'; insLine(null); }
 function showDrop(x, y) {
-  if (dlgOpen()) { endDrop(); return; }
+  if (dlgOpen()) { $('#filedrop').style.display = 'none'; dropAt = null; insLine(null); if (listDrop.active()) listDrop.hover(x, y); return; }
   const fd = $('#filedrop'); fd.style.display = 'block';
   dropAt = dropPoint(x, y); $('#fd-new').classList.toggle('hot', dropAt.mode === 'tab'); insLine(dropAt.line);
   $('#fd-label').textContent = dropAt.mode === 'tab' ? (D() && S.mode !== 'organize' && S.mode !== 'tools' ? '놓으면 새 탭으로 엽니다 · 합치려면 왼쪽 썸네일에 놓으세요' : '놓으면 새 탭으로 엽니다') : `놓으면 현재 문서 ${dropAt.at + 1}쪽 자리에 합칩니다`;
 }
 async function onDropped(p) {
-  const t = dlgOpen() ? null : dropPoint(p.x, p.y); endDrop(); if (!t) return;
+  if (dlgOpen()) { endDrop(); await listDrop.add(p.paths, p.x, p.y); return; }   // 합치기 같은 목록 창이면 바로 넣는다
+  const t = dropPoint(p.x, p.y); endDrop();
   const files = p.paths.filter(x => isPdfPath(x) || isImagePath(x));
   if (!files.length) { toast('PDF와 그림 파일만 열 수 있습니다'); return; }
   if (t.mode === 'insert') await insertFilesAt(files, t.at); else { await openPaths(files); await reloadSettings(); }
@@ -306,7 +307,7 @@ async function init() {
   loadVault(); loadEngines();
   await listen('files-dropped', onDropped);
   await listen('drag-hover', p => { if (!p.over) endDrop(); else if (!dlgOpen()) { $('#filedrop').style.display = 'block'; showDrop(innerWidth / 2, 60); } });
-  await listen('drag-over', p => { if (!dlgOpen()) showDrop(p.x, p.y); });
+  await listen('drag-over', p => showDrop(p.x, p.y));
   await listen('open-paths', async p => { await openPaths(p.paths); await reloadSettings(); });
   await listen('doc-warning', p => { toast(p.message, null, null, 5000); });
   await listen('job-progress', onProgress);

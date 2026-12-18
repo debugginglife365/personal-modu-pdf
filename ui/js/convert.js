@@ -1,5 +1,5 @@
 // 합치기·나누기·그림↔PDF·인쇄 대화상자
-import { $, $$, esc, stem, num, clamp, parseRanges, baseName, debounce, isImagePath, bytesText, sleep } from './util.js';
+import { $, $$, esc, stem, num, clamp, parseRanges, baseName, debounce, isImagePath, isPdfPath, bytesText, sleep } from './util.js';
 import { S, D, hooks, vis, shownDocs, curIndex } from './state.js';
 import { inv, errText, thumbUrl, imageUrl, pageUrl } from './api.js';
 import { toast, openDlg, closeDlg, radios, val, sel1, errorDlg } from './kit.js';
@@ -12,19 +12,45 @@ import { extractPages } from './save.js';
 import { runProgress } from './progress.js';
 
 /* ---------- 순서를 바꿀 수 있는 목록 대화상자(합치기·그림→PDF) ---------- */
+let sink = null;   // 열려 있는 목록 대화상자가 끌어놓은 파일을 받는 창구
+const rowsAt = (x, y) => {
+  const ml = $('#ml'); if (!ml) return null;
+  const rows = $$('[data-mi]'), r = ml.getBoundingClientRect();
+  const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  return { rows, at: inside && rows.length ? nearest(rows, x, y, false).at : rows.length };
+};
+export const listDrop = {
+  active: () => !!sink && !!$('#ml'),
+  hover(x, y) {
+    const w = this.active() && rowsAt(x, y); if (!w) return;
+    $('#ml').classList.add('dropping');
+    w.rows.forEach((r, i) => { r.style.boxShadow = i === w.at ? '0 -3px 0 var(--blue)' : (i === w.rows.length - 1 && w.at === w.rows.length ? '0 3px 0 var(--blue)' : ''); });
+  },
+  clear() { $('#ml')?.classList.remove('dropping'); $$('[data-mi]').forEach(r => { r.style.boxShadow = ''; }); },
+  async add(paths, x, y) {
+    if (!this.active()) return; this.clear();
+    const ok = paths.filter(sink.accept); if (!ok.length) { toast(sink.hint); return; }
+    await sink.add(ok, rowsAt(x, y).at);
+  },
+};
+
 function listDlg(opt) {
   const items = opt.items.slice();
   const update = () => {
-    $('#ml').innerHTML = items.map((it, i) => `<div class="out" data-mi="${i}" tabindex="0" style="cursor:grab;touch-action:none"><span class="sub">${num(i + 1)}</span>${it.mini}<span class="nm"><b>${esc(it.name)}</b><br><span class="sub">${it.sub}</span></span><span class="mini"><button class="ghost" data-up="${i}" aria-label="위로">${ic('up')}</button><button class="ghost" data-dn="${i}" aria-label="아래로">${ic('down')}</button><button class="ghost" data-rm="${i}" aria-label="빼기">${ic('x')}</button></span></div>`).join('') || '<p class="note">파일 추가를 눌러 주세요.</p>';
+    $('#ml').innerHTML = items.map((it, i) => `<div class="out" data-mi="${i}" tabindex="0" style="cursor:grab;touch-action:none"><span class="sub">${num(i + 1)}</span>${it.mini}<span class="nm"><b>${esc(it.name)}</b><br><span class="sub">${it.sub}</span></span><span class="mini"><button class="ghost" data-up="${i}" aria-label="위로">${ic('up')}</button><button class="ghost" data-dn="${i}" aria-label="아래로">${ic('down')}</button><button class="ghost" data-rm="${i}" aria-label="빼기">${ic('x')}</button></span></div>`).join('') || '<p class="note">파일을 여기로 끌어다 놓거나 "파일 추가"를 눌러 주세요.</p>';
     opt.update(items);
   };
   const swap = (a, b) => { if (b < 0 || b >= items.length) return; const [x] = items.splice(a, 1); items.splice(b, 0, x); update(); $(`[data-mi="${b}"]`)?.focus(); };
   openDlg({
     title: opt.title,
-    body: `<div class="two"><div>${opt.options}</div><div><div class="sub" style="margin-bottom:4px">끌어서 순서 변경 · Delete 빼기</div><div class="preview" id="ml"></div><div class="row" style="margin-top:6px"><button id="madd">${ic('plus')}파일 추가</button></div></div></div>`,
+    body: `<div class="two"><div>${opt.options}</div><div><div class="sub" style="margin-bottom:4px">끌어서 순서 변경 · Delete 빼기 · 파일을 끌어다 놓으면 바로 추가</div><div class="preview" id="ml"></div><div class="row" style="margin-top:6px"><button id="madd">${ic('plus')}파일 추가</button></div></div></div>`,
     buttons: [{ t: '취소' }, { t: opt.ok, c: 'pri', f: () => opt.done(items) }],
-    onclose: () => opt.onclose && opt.onclose(items),
+    onclose: () => { sink = null; opt.onclose && opt.onclose(items); },
     init: () => {
+      sink = {
+        accept: opt.accept || (() => true), hint: opt.hint || '이 파일은 넣을 수 없습니다',
+        add: async (paths, at) => { const added = await opt.add(paths); if (added?.length) { items.splice(Math.min(at, items.length), 0, ...added); update(); $(`[data-mi="${Math.min(at, items.length - 1)}"]`)?.scrollIntoView({ block: 'nearest' }); } },
+      };
       $('#madd').onclick = async () => { const added = await opt.add(); if (added?.length) { items.push(...added); update(); } };
       $('#modal .c').oninput = () => opt.update(items);
       const ml = $('#ml');
@@ -53,8 +79,9 @@ export function dlgMerge() {
   listDlg({
     title: '파일 합치기', ok: '합친 문서 만들기', items,
     options: `${radios('mm', [['seq', '순서대로 이어 붙이기', '목록 순서 그대로'], ['zip', '앞면·뒷면 번갈아 합치기', '양면 스캔: 1번 파일=앞면, 2번 파일=뒷면']], 'seq')}<label class="opt"><input type="checkbox" id="rev" checked><span><b>뒷면은 거꾸로 읽기</b><br><span class="sub">번갈아 합칠 때만</span></span></label><div class="field"><label for="nm">새 이름</label><input type="text" id="nm" value="합친문서.pdf"></div><div class="note" id="sum"></div>`,
-    add: async () => {
-      let paths; try { paths = await inv('pick_open_files', { kind: 'any', multiple: true }); } catch (e) { toast(errText(e)); return []; }
+    accept: p => isPdfPath(p) || isImagePath(p), hint: '합치기에는 PDF와 그림 파일만 넣을 수 있습니다',
+    add: async given => {
+      let paths = given; if (!paths) try { paths = await inv('pick_open_files', { kind: 'any', multiple: true }); } catch (e) { toast(errText(e)); return []; }
       const out = [];
       for (const p of paths) {
         try {
@@ -95,7 +122,8 @@ export function dlgImg2Pdf(initial) {
     listDlg({
       title: '그림을 PDF로', ok: 'PDF 만들기', items,
       options: `${sel1('ps', '용지', [['a4', 'A4'], ['letter', 'Letter'], ['fit', '그림 크기 그대로']])}${sel1('pm', '여백', [['0', '없음'], ['18', '좁게'], ['36', '보통']], '18')}<div class="field"><label for="nm">새 이름</label><input type="text" id="nm" value="그림모음.pdf"></div><div class="note" id="sum"></div>`,
-      add: async () => { let ps; try { ps = await inv('pick_open_files', { kind: 'image', multiple: true }); } catch (e) { toast(errText(e)); return []; } const out = []; for (const p of ps) { try { out.push(await mk(p)); } catch (e) { toast(`${baseName(p)}: ${errText(e)}`); } } return out; },
+      accept: isImagePath, hint: '그림 파일(JPG·PNG 등)만 넣을 수 있습니다',
+      add: async given => { let ps = given; if (!ps) try { ps = await inv('pick_open_files', { kind: 'image', multiple: true }); } catch (e) { toast(errText(e)); return []; } const out = []; for (const p of ps) { try { out.push(await mk(p)); } catch (e) { toast(`${baseName(p)}: ${errText(e)}`); } } return out; },
       update: its => { $('#sum').textContent = `결과: ${$('#ps').selectedOptions[0].text} · ${num(its.length)}쪽`; $('#db1').disabled = !its.length; },
       done: async its => {
         try {

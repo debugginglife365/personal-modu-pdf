@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7 (2026-12-18)
+- Merge and "images to PDF" windows: drop files straight onto the list to add them, no "Add files" click needed.
+  The list shows a dashed outline and a blue line where the files will go; they are inserted at the drop
+  position. Only PDF and image files are accepted (images only for "images to PDF"); anything else is
+  reported. Removing is unchanged: select a row and press Delete, or use the x button.
+
 ## 0.1.6 (2026-12-18)
 - Company proxy: before the update check the app asks Windows (WinHTTP) which proxy to use for GitHub, so
   proxy auto-config scripts (PAC), proxy auto-detect and fixed proxies are followed like in the browser.

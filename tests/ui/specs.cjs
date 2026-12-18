@@ -387,4 +387,41 @@ test('33 설정의 환경 점검: 막힌 항목이 있으면 경고와 복사 �
   assert.ok(await page.locator('#modal button:has-text("결과 복사")').count() === 1);
   await page.keyboard.press('Escape');
 }));
+
+test('37 합치기·그림→PDF 창: 파일을 끌어다 놓으면 버튼 없이 바로 들어가고, 놓은 자리·Delete 빼기·걸러내기가 된다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  await page.evaluate(() => window.__modupdf.A.dlgMerge()); await page.waitForSelector('#ml [data-mi]');
+  assert.strictEqual(await page.locator('#ml [data-mi]').count(), 1);
+  assert.match(await page.locator('#modal').innerText(), /끌어다 놓으면 바로 추가/);
+  const r = await box(page, '#ml');
+  // 놓기 전: 목록 테두리와 끼워 넣을 자리가 보인다
+  await page.evaluate(([x, y]) => { window.__fake.emit('drag-hover', { over: true }); window.__fake.emit('drag-over', { x, y }); }, [r.x + 40, r.y + r.h - 20]); await sleep(100);
+  assert.ok(await page.locator('#ml.dropping').count() === 1, '놓을 곳 표시');
+  assert.ok(await page.locator('#filedrop:visible').count() === 0, '창 위에서는 전체 화면 안내를 띄우지 않는다');
+  await page.evaluate(([x, y]) => window.__fake.emit('files-dropped', { paths: ['/t/a.pdf', '/t/b.png', '/t/memo.txt'], x, y }), [r.x + 40, r.y + r.h - 20]); await sleep(600);
+  assert.strictEqual(await page.locator('#ml [data-mi]').count(), 3, 'PDF·그림 2개만 들어간다(txt는 걸러짐)');
+  assert.strictEqual(await page.locator('#ml.dropping').count(), 0, '놓으면 표시가 사라진다');
+  assert.strictEqual(await page.locator('.tab').count(), 1, '새 탭으로 열리지 않는다');
+  // 첫 줄 위에 놓으면 맨 앞에 들어간다
+  const r0 = await box(page, '#ml [data-mi="0"]');
+  await page.evaluate(([x, y]) => window.__fake.emit('files-dropped', { paths: ['/t/c.pdf'], x, y }), [r0.x + 40, r0.y + 2]); await sleep(500);
+  assert.strictEqual(await page.locator('#ml [data-mi]').count(), 4);
+  assert.match(await page.locator('#ml [data-mi="0"]').innerText(), /c\.pdf/, '놓은 자리(맨 앞)에 들어간다');
+  // 지원하지 않는 파일만 놓으면 알려 준다
+  await page.evaluate(() => window.__fake.emit('files-dropped', { paths: ['/t/memo.txt'], x: 10, y: 10 })); await sleep(300);
+  assert.strictEqual(await page.locator('#ml [data-mi]').count(), 4); assert.match(await toastText(page), /PDF와 그림 파일만/);
+  // 빼기: 줄을 고르고 Delete
+  await page.locator('#ml [data-mi="1"]').focus(); await page.keyboard.press('Delete'); await sleep(200);
+  assert.strictEqual(await page.locator('#ml [data-mi]').count(), 3);
+  await page.keyboard.press('Escape'); await sleep(200);
+  // 대화상자가 닫힌 뒤의 끌어놓기는 예전처럼 새 탭
+  await page.evaluate(() => window.__fake.emit('files-dropped', { paths: ['/t/z.pdf'], x: 600, y: 30 })); await sleep(500);
+  assert.strictEqual(await page.locator('.tab').count(), 2);
+  // 그림→PDF 창은 그림만 받는다
+  await page.evaluate(() => window.__modupdf.A.dlgImg2Pdf()); await page.waitForSelector('#ml');
+  await page.evaluate(() => window.__fake.emit('files-dropped', { paths: ['/t/p1.png', '/t/p2.jpg', '/t/doc.pdf'], x: 10, y: 10 })); await sleep(600);
+  assert.strictEqual(await page.locator('#ml [data-mi]').count(), 2, '그림 2개만');
+  await page.keyboard.press('Escape');
+}));
+
 module.exports = T;
