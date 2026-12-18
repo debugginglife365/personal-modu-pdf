@@ -1,5 +1,6 @@
 //! 세션: 열린 파일(source), 작업 문서(doc), 쪽 목록·오버레이·실행 취소.
 use crate::error::{Error, Result};
+use crate::diag;
 use crate::qpdf;
 use crate::rt::pdfium;
 use crate::types::*;
@@ -110,12 +111,18 @@ impl Session {
     /// 바이트로 열기. 손상이면 qpdf로 복구해 다시 시도한다. 반환: (source id, 복구 여부)
     pub fn add_source(&mut self, name: &str, path: Option<PathBuf>, bytes: Vec<u8>, password: Option<&str>) -> Result<u32> {
         let pdf = pdfium()?;
+        // PDF 머리글이 파일 어디에도 없으면 엔진에 넘기기 전에 알려 준다(문서 보안(DRM) 암호화 등)
+        let probe = diag::probe(&bytes);
+        if probe.not_pdf() {
+            return Err(diag::not_pdf_error(&probe));
+        }
         let mut repaired = false;
         let mut data = bytes;
         let mut pw = password.map(|s| s.to_string());
         let loaded = match pdf.load_pdf_from_byte_vec(data.clone(), password) {
             Ok(d) => d,
             Err(e) => {
+                let engine_msg = format!("{e:?}");
                 let err: Error = e.into();
                 match err.code {
                     "PASSWORD_REQUIRED" => {
@@ -129,16 +136,63 @@ impl Session {
                             e
                         })
                     }
-                    "CORRUPT" | "INTERNAL" | "FILE_NOT_FOUND" if qpdf::available() => {
-                        let tin = qpdf::TempFile::new("in");
-                        let tout = qpdf::TempFile::new("out");
-                        tin.write(&data)?;
-                        qpdf::repair(tin.path(), tout.path(), password).map_err(|_| Error::new("CORRUPT", "손상된 PDF라 복구하지 못했습니다"))?;
-                        data = tout.read()?;
-                        repaired = true;
-                        pw = password.map(|s| s.to_string());
-                        pdf.load_pdf_from_byte_vec(data.clone(), password)
-                            .map_err(|_| Error::new("CORRUPT", "손상된 PDF라 복구하지 못했습니다"))?
+                    "CORRUPT" | "INTERNAL" | "FILE_NOT_FOUND" => {
+                        let mut notes: Vec<String> = vec![format!("PDF 엔진 오류: {engine_msg}")];
+                        let mut blocked: Option<Error> = None;
+                        let mut result = None;
+                        // 1) 외부 프로그램 없이 앞뒤 쓰레기 데이터 제거
+                        match diag::cheap_repair(&data) {
+                            Some(fixed) => match pdf.load_pdf_from_byte_vec(fixed.clone(), password) {
+                                Ok(d) => {
+                                    data = fixed;
+                                    repaired = true;
+                                    result = Some(d);
+                                }
+                                Err(e2) => notes.push(format!("앞뒤 쓰레기 제거 후에도 실패: {e2:?}")),
+                            },
+                            None => notes.push("앞뒤 쓰레기 제거: 바꿀 것 없음".into()),
+                        }
+                        // 2) qpdf로 구조 복구
+                        if result.is_none() {
+                            if !qpdf::available() {
+                                notes.push("복구 도구(qpdf): 설치 폴더에서 찾지 못함".into());
+                            } else {
+                                let tin = qpdf::TempFile::new("in");
+                                let tout = qpdf::TempFile::new("out");
+                                match tin.write(&data) {
+                                    Err(e) => notes.push(format!("임시 파일을 쓰지 못함: {} {}", e.message, e.detail.unwrap_or_default())),
+                                    Ok(()) => match qpdf::repair(tin.path(), tout.path(), password) {
+                                        Ok(()) => match tout.read() {
+                                            Ok(fixed) => match pdf.load_pdf_from_byte_vec(fixed.clone(), password) {
+                                                Ok(d) => {
+                                                    data = fixed;
+                                                    repaired = true;
+                                                    result = Some(d);
+                                                }
+                                                Err(e2) => notes.push(format!("복구 후에도 PDF 엔진이 열지 못함: {e2:?}")),
+                                            },
+                                            Err(e) => notes.push(format!("복구 결과를 읽지 못함: {}", e.message)),
+                                        },
+                                        Err(e) if e.code == "QPDF_BLOCKED" => blocked = Some(e),
+                                        Err(e) => notes.push(format!("복구 도구(qpdf) 실패: {} {}", e.message, e.detail.unwrap_or_default())),
+                                    },
+                                }
+                            }
+                        }
+                        match result {
+                            Some(d) => {
+                                pw = password.map(|s| s.to_string());
+                                d
+                            }
+                            None => {
+                                notes.push(probe.describe());
+                                let detail = notes.join("\n");
+                                return Err(match blocked {
+                                    Some(b) => Error::new("QPDF_BLOCKED", b.message).with_detail(format!("{detail}\nqpdf 실행 오류: {}", b.detail.unwrap_or_default())),
+                                    None => Error::new("CORRUPT", "손상된 PDF라 복구하지 못했습니다").with_detail(detail),
+                                });
+                            }
+                        }
                     }
                     _ => return Err(err),
                 }
@@ -196,7 +250,12 @@ impl Session {
     }
 
     pub fn open_path(&mut self, path: &Path, password: Option<&str>) -> Result<(DocState, bool)> {
-        let bytes = std::fs::read(path)?;
+        let bytes = std::fs::read(path).map_err(|e| {
+            let code = e.raw_os_error().map(|c| format!("OS 오류 코드 {c}")).unwrap_or_default();
+            let mut er: Error = e.into();
+            er.detail = Some(format!("{} {code}", path.display()).trim().to_string());
+            er
+        })?;
         let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "문서.pdf".into());
         let sid = self.add_source(&name, Some(path.to_path_buf()), bytes, password)?;
         let repaired = self.sources[&sid].repaired;
@@ -215,7 +274,7 @@ impl Session {
                     }
                     r.opened.push(st)
                 }
-                Err(e) => r.failed.push(FailedOpen { path: p.display().to_string(), code: e.code.to_string(), message: e.message }),
+                Err(e) => r.failed.push(FailedOpen { path: p.display().to_string(), code: e.code.to_string(), message: e.message, detail: e.detail }),
             }
         }
         r
@@ -539,7 +598,7 @@ impl Session {
             })();
             match r {
                 Ok(sid) => new.extend(self.make_pages(sid)),
-                Err(e) => failed.push(FailedOpen { path: p.display().to_string(), code: e.code.to_string(), message: e.message }),
+                Err(e) => failed.push(FailedOpen { path: p.display().to_string(), code: e.code.to_string(), message: e.message, detail: e.detail }),
             }
         }
         let ids: Vec<u64> = new.iter().map(|p| p.id).collect();

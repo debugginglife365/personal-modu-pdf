@@ -320,4 +320,30 @@ test('31 웹뷰 기본 단축키(F5·Ctrl+P·Ctrl+W 등)는 앱 동작으로 바
   assert.deepStrictEqual(p2, [true, true, true, true]);
   await sleep(200); await page.keyboard.press('Escape');
 }));
+
+test('32 열기 실패: 이유·진단을 화면에 보여 주고 복사·환경 점검으로 이어짐', async c => run(c, {}, async app => {
+  const { page } = app;
+  await page.evaluate(() => window.__modupdf.openPaths(['/t/drm-file.pdf']));
+  await page.waitForSelector('#modal >> text=파일을 열지 못했습니다');
+  const txt = await page.locator('#modal').innerText();
+  assert.match(txt, /drm-file\.pdf/); assert.match(txt, /문서 보안\(DRM\)/); assert.match(txt, /FASOO/); assert.match(txt, /메모장/);
+  assert.ok(await page.locator('#modal .diag').count() === 1);
+  await page.click('#modal button:has-text("환경 점검")');
+  await page.waitForSelector('#modal >> text=앱 실행 파일'); assert.strictEqual(await cnt(app, 'self_check'), 1);
+  assert.match(await page.locator('#modal').innerText(), /통과/);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__modupdf.openPaths(['/t/blocked.pdf']));
+  await page.waitForSelector('#modal >> text=qpdf.exe'); assert.match(await page.locator('#modal').innerText(), /보안 프로그램/);
+  await page.keyboard.press('Escape');
+}));
+
+test('33 설정의 환경 점검: 막힌 항목이 있으면 경고와 복사 버튼', async c => run(c, { init: () => { window.__fake.selfCheckBad = true; } }, async app => {
+  const { page } = app;
+  await page.evaluate(() => window.__modupdf.A.settings());
+  await page.waitForSelector('#selfchk'); await page.click('#selfchk');
+  await page.waitForSelector('#modal >> text=막힌 항목이 1개');
+  assert.match(await page.locator('#modal').innerText(), /복구 도구\(qpdf\) 실행/);
+  assert.ok(await page.locator('#modal button:has-text("결과 복사")').count() === 1);
+  await page.keyboard.press('Escape');
+}));
 module.exports = T;

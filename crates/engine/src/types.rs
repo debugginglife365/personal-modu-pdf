@@ -261,6 +261,9 @@ pub struct FailedOpen {
     pub path: String,
     pub code: String,
     pub message: String,
+    /// 왜 실패했는지 진단 내용(여러 줄). 없을 수 있다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

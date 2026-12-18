@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4 (2026-12-18)
+- Open failures now say why. A dialog shows the reason and a copyable diagnosis (file size, first bytes,
+  `%PDF-` / `%%EOF` positions, engine error, repair steps) instead of a short toast. New codes:
+  `NOT_PDF` (no PDF header anywhere: DRM-encrypted or another format), `QPDF_BLOCKED` (qpdf.exe could not
+  be started, e.g. blocked by security software), `UNSUPPORTED_SECURITY`.
+- Built-in repair without any external program: junk before the PDF header / after the last `%%EOF` is cut
+  off and the file is retried before qpdf is used.
+- Settings -> Troubleshooting -> "Environment check": tests that the PDF engine, qpdf, the temp folder and the
+  data folder really work, and shows the app path to ask security staff to allow.
+
 ## 0.1.3 (2026-12-18)
 - New app icon: a PDF page with a green shield (everything stays on this PC). Source: docs/design/icon.svg.
 

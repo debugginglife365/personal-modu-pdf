@@ -59,10 +59,21 @@ pub fn available() -> bool {
     find().is_some()
 }
 
+/// qpdf를 실제로 실행해 버전을 읽는다. 실행이 막히면 사유(운영체제 오류)를 돌려준다.
+pub fn run_version(q: &Path) -> std::result::Result<String, String> {
+    let mut c = Command::new(q);
+    c.arg("--version").stdin(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    let out = c.output().map_err(|e| format!("{e}"))?;
+    String::from_utf8_lossy(&out.stdout).lines().next().map(|s| s.to_string()).ok_or_else(|| "버전 출력이 비어 있습니다".to_string())
+}
+
 pub fn version() -> Option<String> {
-    let q = find()?;
-    let out = Command::new(q).arg("--version").output().ok()?;
-    String::from_utf8_lossy(&out.stdout).lines().next().map(|s| s.to_string())
+    run_version(&find()?).ok()
 }
 
 fn cmd() -> Result<Command> {
@@ -79,7 +90,7 @@ fn cmd() -> Result<Command> {
 
 /// qpdf 종료 코드: 0 성공, 3 경고(출력은 만들어짐), 2 오류
 fn run(c: &mut Command) -> Result<(i32, String)> {
-    let out = c.output().map_err(|e| Error::io(e))?;
+    let out = c.output().map_err(|e| Error::new("QPDF_BLOCKED", "복구 도구(qpdf.exe)를 실행하지 못했습니다. 보안 프로그램이 실행을 막았을 수 있습니다.").with_detail(format!("{e}")))?;
     let code = out.status.code().unwrap_or(-1);
     let msg = String::from_utf8_lossy(&out.stderr).to_string();
     Ok((code, msg))

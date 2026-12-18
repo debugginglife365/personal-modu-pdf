@@ -56,6 +56,10 @@ impl From<pdfium_render::prelude::PdfiumError> for Error {
                     Error::new("PASSWORD_REQUIRED", "암호가 필요한 PDF입니다")
                 }
                 PdfiumInternalError::FileError => Error::new("FILE_NOT_FOUND", "파일을 열 수 없습니다"),
+                PdfiumInternalError::SecurityError => Error::new(
+                    "UNSUPPORTED_SECURITY",
+                    "이 PDF는 지원하지 않는 보안(암호화) 방식을 씁니다. 문서 보안 프로그램이 건 것일 수 있습니다",
+                ),
                 PdfiumInternalError::FormatError => {
                     Error::new("CORRUPT", "PDF 형식이 손상되어 열 수 없습니다")
                 }

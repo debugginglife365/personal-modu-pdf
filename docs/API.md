@@ -24,7 +24,10 @@
 | PASSWORD_REQUIRED | 암호 PDF. `detail`=경로 | 암호 입력창 → `open_documents`에 `passwords[경로]` 넣어 재시도 |
 | PASSWORD_WRONG | 암호 틀림 | 다시 입력 |
 | FILE_NOT_FOUND / IO | 파일 없음·읽기쓰기 실패 | 메시지 표시 |
-| CORRUPT | 손상돼 복구도 실패 | 메시지 표시 |
+| CORRUPT | 손상돼 복구도 실패(`detail`에 단계별 진단) | 실패 화면에 진단 표시 |
+| NOT_PDF | 파일 어디에도 `%PDF-`가 없음(DRM 암호화·다른 형식) | 실패 화면에 맨 앞 바이트 표시 |
+| QPDF_BLOCKED | 복구 도구(qpdf.exe) 실행이 막힘(보안 프로그램 등) | 실패 화면 + 환경 점검 안내 |
+| UNSUPPORTED_SECURITY | PDF 엔진이 지원하지 않는 보안 방식 | 메시지 표시 |
 | PATH_NOT_ALLOWED | 사용자가 고르지 않은 경로 | 버그. 대화상자부터 거치게 |
 | WOULD_OVERWRITE_SOURCE | 열린 원본에 덮어쓰기 시도 | 다른 이름 안내 |
 | NO_SUCH_DOC / NO_SUCH_PAGE / NO_SUCH_OVERLAY / NO_SUCH_IMAGE | 잘못된 id | 버그 |
@@ -92,7 +95,7 @@ type DocSummary = { id: number, name: string, pageCount: number, dirty: boolean,
 | `pick_open_files` | `kind: "pdf"\|"image"\|"any"`, `multiple: boolean` | `string[]` (취소 시 빈 배열). 고른 경로는 허용 목록에 등록됨 | |
 | `pick_save_path` | `suggestedName: string`, `ext: "pdf"\|"txt"\|"png"\|"jpg"` | `string \| null` | |
 | `pick_folder` | | `string \| null` | |
-| `open_documents` | `paths: string[]`, `passwords?: {[path]: string}` | `{ opened: DocState[], failed: {path, code, message}[] }` | PASSWORD_REQUIRED는 `failed`에 담김(전체 실패로 만들지 않음) |
+| `open_documents` | `paths: string[]`, `passwords?: {[path]: string}` | `{ opened: DocState[], failed: {path, code, message, detail?}[] }` | PASSWORD_REQUIRED는 `failed`에 담김(전체 실패로 만들지 않음) |
 | `list_documents` | | `DocSummary[]` | |
 | `get_document` | `docId` | `DocState` | NO_SUCH_DOC |
 | `close_document` | `docId` | `void` | |
@@ -349,3 +352,9 @@ type Settings = {
 - `save_document`에 `pageIds`를 주면(쪽 추출) 문서를 "저장됨"으로 바꾸지 않는다.
 - 디버그 빌드 + `MODUPDF_E2E_JS` 환경 변수일 때만 열리는 개발용 명령: `debug_allow {files, dirs}`, `debug_shot {name}`, `debug_log {msg}`, `debug_exit`. 이때 `pick_save_path`·`pick_folder`는 `MODUPDF_E2E_DIR` 안의 경로를 대화상자 없이 돌려준다. 릴리스 빌드에서는 항상 `PATH_NOT_ALLOWED`.
 - UI 이식 때 `ui/selftest.js`와 `debug_selftest`/`debug_report` 사용은 끝났다.
+
+
+## 16. 열기 실패 진단·환경 점검 (0.1.4)
+
+- 열기 순서: ① 파일 맨 앞·뒤 분석(`diag::probe`) → `%PDF-`가 없으면 즉시 `NOT_PDF` → ② pdfium → ③ 앞뒤 쓰레기 제거(`diag::cheap_repair`, 외부 프로그램 없음) → ④ qpdf 복구 → ⑤ 실패하면 단계별 결과를 `detail`(여러 줄)에 담아 `CORRUPT`/`QPDF_BLOCKED`.
+- `self_check()` → `{name, ok, detail}[]`: 앱 실행 파일 위치, pdfium 불러오기·내장 샘플 PDF 열기·그리기, qpdf 위치·실행, 임시 폴더, 데이터 폴더 쓰기. 보안 프로그램 허용 목록 등록에 쓸 경로가 첫 항목이다.

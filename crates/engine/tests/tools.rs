@@ -59,11 +59,15 @@ fn corrupt_files_are_repaired() {
         let png = s.render_page(r.opened[0].id, r.opened[0].pages[0].id, &Default::default());
         assert!(png.is_ok(), "{name}");
     }
-    // 완전한 쓰레기는 CORRUPT
+    // PDF 머리글이 없는 파일은 NOT_PDF(DRM 암호화·다른 형식), 머리글은 있으나 내용이 깨진 파일은 CORRUPT
     let p = write_tmp(dir.path(), "junk.pdf", b"this is not a pdf at all");
     let mut s = Session::new();
     let r = s.open_documents(&[p], &Default::default());
+    assert_eq!(r.failed[0].code, "NOT_PDF", "{:?}", r.failed);
+    let p = write_tmp(dir.path(), "broken.pdf", b"%PDF-1.4\nthis is not a pdf at all");
+    let r = s.open_documents(&[p], &Default::default());
     assert_eq!(r.failed[0].code, "CORRUPT", "{:?}", r.failed);
+    assert!(r.failed[0].detail.as_deref().unwrap_or("").contains("PDF 엔진 오류"));
 }
 
 #[test]

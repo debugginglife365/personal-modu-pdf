@@ -6,6 +6,12 @@ use std::sync::OnceLock;
 
 static PDFIUM: OnceLock<std::result::Result<&'static Pdfium, String>> = OnceLock::new();
 static EXTRA_DIRS: OnceLock<Vec<PathBuf>> = OnceLock::new();
+static LOADED: OnceLock<String> = OnceLock::new();
+
+/// 실제로 불러온 pdfium 파일 경로(환경 점검용)
+pub fn loaded_path() -> Option<String> {
+    LOADED.get().cloned()
+}
 
 /// 앱 시작 때 리소스 폴더 등 추가 탐색 위치를 알려 준다(선택).
 pub fn set_search_dirs(dirs: Vec<PathBuf>) {
@@ -51,7 +57,10 @@ fn load() -> std::result::Result<&'static Pdfium, String> {
         let f = d.join(lib_file());
         if f.is_file() {
             return match Pdfium::bind_to_library(&f) {
-                Ok(b) => Ok(Box::leak(Box::new(Pdfium::new(b)))),
+                Ok(b) => {
+                    let _ = LOADED.set(f.display().to_string());
+                    Ok(Box::leak(Box::new(Pdfium::new(b))))
+                }
                 Err(e) => Err(format!("{}: {e:?}", f.display())),
             };
         }

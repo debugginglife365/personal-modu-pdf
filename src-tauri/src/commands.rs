@@ -112,7 +112,7 @@ pub async fn open_documents(app: AppHandle, state: S<'_>, paths: Vec<String>, pa
         for p in &paths {
             match allow.check_read(p) {
                 Ok(n) => checked.push(n),
-                Err(e) => failed.push(FailedOpen { path: p.clone(), code: e.code.into(), message: e.message }),
+                Err(e) => failed.push(FailedOpen { path: p.clone(), code: e.code.into(), message: e.message, detail: e.detail }),
             }
         }
     }
@@ -596,6 +596,13 @@ pub struct AppInfo {
     pub pdfium: String,
     pub qpdf: Option<String>,
     pub repo: String,
+}
+
+/// 환경 점검: PDF 엔진·복구 도구·임시 폴더·데이터 폴더가 실제로 동작하는지 확인한다.
+#[tauri::command(async)]
+pub fn self_check(state: S<'_>) -> Vec<modupdf_engine::diag::CheckItem> {
+    let dir = state.settings_path.as_ref().and_then(|p| p.parent().map(|d| d.to_path_buf()));
+    modupdf_engine::diag::self_check(dir.as_deref())
 }
 
 #[tauri::command(async)]

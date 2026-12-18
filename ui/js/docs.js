@@ -4,6 +4,7 @@ import { S, D, hooks, makeDoc, setDocState, vis, docById, setCur, isDirty } from
 import { inv, errText } from './api.js';
 import { toast, undoToast, openDlg, closeDlg, errorDlg } from './kit.js';
 import { clearTextCache } from './viewer.js';
+import { openFailDlg } from './diag.js';
 
 /* ---------- 열기 ---------- */
 export function addDocState(st, o = {}) {
@@ -39,12 +40,14 @@ async function openPdfs(paths, passwords) {
   try { r = await inv('open_documents', { paths, passwords }); } catch (e) { errorDlg('파일을 열지 못했습니다', errText(e)); return 0; }
   let n = 0;
   for (const st of r.opened) { addDocState(st); n++; }
+  const failed = [];
   for (const f of r.failed) {
     if (f.code === 'PASSWORD_REQUIRED' || f.code === 'PASSWORD_WRONG') {
       const pw = await askPassword(f.path, f.code === 'PASSWORD_WRONG');
       if (pw) n += await openPdfs([f.path], { ...passwords, [f.path]: pw });
-    } else toast(`${baseName(f.path)}: ${f.message}`, null, null, 5000);
+    } else failed.push(f);
   }
+  if (failed.length) openFailDlg(failed);   // 이유와 진단을 보여 주고 복사할 수 있게 한다(토스트로 지나가지 않음)
   return n;
 }
 export async function pickAndOpen() {

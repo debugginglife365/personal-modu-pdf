@@ -7,6 +7,7 @@ import { ic } from './icons.js';
 import { loadVault, vaultClear, CARRY } from './sign.js';
 import { setExternal, ENGINES, engineDetailHTML, bindEngineDetail, saveOcrSettings, loadEngines, ocrConf } from './ocr.js';
 import { checkUpdate, unavailableText, toggleUpdate } from './update.js';
+import { dlgSelfCheck } from './diag.js';
 
 const mq = matchMedia('(prefers-color-scheme: dark)');
 export function applyTheme() {
@@ -44,6 +45,8 @@ export async function dlgSettings() {
     <h4 style="margin:11px 0 6px">서명 관리</h4><p class="note">${ic('lock')} 저장한 서명·도장 <b id="vcount">${num(vn)}개</b> · 이 PC에만 암호화 저장(Windows 계정에 묶임). 내보내기·동기화 기능은 없습니다.</p>
     <div class="row" style="margin-top:6px"><button id="vman">보관함에서 하나씩 삭제</button><button class="danger" id="vall" ${vn ? '' : 'disabled'}>모두 삭제</button></div><p class="sub">${CARRY}</p>
     <h4 style="margin:11px 0 6px">개인정보</h4><p class="note ${privacy().warn ? 'warn' : 'ok'}" id="privnote">${privacy().long} 파일 이름과 사용 기록은 수집하지 않습니다.</p>
+    <h4 style="margin:11px 0 6px">문제 해결</h4>
+    <div class="field"><span>파일이 열리지 않거나 기능이 막힐 때</span><span class="sp"></span><button id="selfchk">환경 점검</button></div>
     <h4 style="margin:11px 0 6px">OCR 외부 엔진</h4><button class="tg ${S.ocr.external ? 'on' : ''}" id="exs" aria-pressed="${S.ocr.external}"><span>외부 OCR 사용 허용<small>${S.ocr.external ? '켜짐' : '꺼짐'} · 켜도 실행할 때마다 다시 확인합니다 · 앱을 닫으면 다시 꺼집니다</small></span></button>
     <div class="field" style="margin-top:8px"><label for="oeng">기본 OCR 엔진</label><select id="oeng">${Object.entries(ENGINES).map(([k, n]) => `<option value="${k}" ${ocrConf().engine === k ? 'selected' : ''} ${(k === 'claude' || k === 'codex') && !S.ocr.external ? 'disabled' : ''}>${n}</option>`).join('')}</select></div><div id="engd"></div>`,
     buttons: [{ t: '닫기', c: 'pri' }],
@@ -63,6 +66,7 @@ export async function dlgSettings() {
       };
       $('#exs').onclick = async () => { await setExternal(!S.ocr.external); closeDlg(); dlgSettings(); };
       $('#rels').onclick = dlgReleases;
+      $('#selfchk').onclick = () => { closeDlg(); dlgSelfCheck(); };
       $('#vman').onclick = () => { closeDlg(); if (!D()) { toast('문서를 연 뒤 서명·도장 화면에서 지울 수 있습니다'); return; } hooks.setMode('sign'); };
       $('#vall').onclick = () => { closeDlg(); vaultClear(); };
       hooks.refreshSettingsView = () => { if ($('#vcount')) { $('#vcount').textContent = num(S.vault.items.length) + '개'; $('#vall').disabled = !S.vault.items.length; } };

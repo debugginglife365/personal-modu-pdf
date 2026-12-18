@@ -157,6 +157,7 @@ pub fn run() {
             commands::settings_get,
             commands::settings_set,
             commands::app_info,
+            commands::self_check,
             commands::debug_selftest,
             commands::debug_report,
             commands::debug_allow,

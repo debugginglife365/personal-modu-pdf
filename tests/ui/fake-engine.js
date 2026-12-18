@@ -46,6 +46,9 @@
   const H = {
     pick_open_files: () => clone(F.pickOpen), pick_save_path: a => F.pickSave === null ? '/out/' + a.suggestedName : F.pickSave, pick_folder: () => '/out',
     take_launch_paths: () => [], settings_get: () => clone(F.settings), settings_set: a => { F.settings = clone(a.settings); return clone(F.settings); },
+    self_check: () => (F.selfCheckBad
+      ? [{ name: '앱 실행 파일', ok: true, detail: 'C:\\Users\\t\\AppData\\Local\\모두의 PDF\\modupdf.exe' }, { name: '복구 도구(qpdf) 실행', ok: false, detail: '액세스가 거부되었습니다 (os error 5)' }]
+      : [{ name: '앱 실행 파일', ok: true, detail: 'C:\\app\\modupdf.exe' }, { name: 'PDF 엔진(pdfium) 불러오기', ok: true, detail: 'pdfium.dll' }]),
     app_info: () => ({ version: '1.0.0', os: 'test', pdfium: 'x', qpdf: 'x', repo: F.repoSet ? 'o/r' : 'OWNER/REPO' }),
     allow_recent: () => {},
     open_documents: a => {
@@ -53,6 +56,8 @@
       for (const path of a.paths) {
         const name = base(path);
         if (/pw/.test(name) && (a.passwords || {})[path] !== '1234') { failed.push({ path, code: (a.passwords || {})[path] ? 'PASSWORD_WRONG' : 'PASSWORD_REQUIRED', message: '암호가 필요합니다' }); continue; }
+        if (/drm/.test(name)) { failed.push({ path, code: 'NOT_PDF', message: '이 파일은 PDF 형식으로 읽을 수 없습니다. 문서 보안(DRM)으로 암호화된 파일일 수 있습니다.', detail: '파일 크기 4096 바이트 · 맨 앞 16바이트 3c 46 41 53 4f 4f · 앞쪽 문자열 "<FASOO DRM>"' }); continue; }
+        if (/blocked/.test(name)) { failed.push({ path, code: 'QPDF_BLOCKED', message: '복구 도구(qpdf.exe)를 실행하지 못했습니다.', detail: 'qpdf 실행 오류: 액세스가 거부되었습니다 (os error 5)' }); continue; }
         if (/missing/.test(name)) { failed.push({ path, code: 'FILE_NOT_FOUND', message: '파일을 찾을 수 없습니다' }); continue; }
         const n = /big/.test(name) ? 150 : /scan/.test(name) ? 2 : 3;
         const d = newDoc(name, path, n, { scan: /scan/.test(name), encrypted: /pw/.test(name) });
