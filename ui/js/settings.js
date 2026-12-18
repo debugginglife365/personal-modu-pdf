@@ -59,7 +59,7 @@ export async function dlgSettings() {
       $('#chk').onclick = async () => {
         $('#chkres').innerHTML = '<p class="sub">확인하는 중…</p>';
         const r = await checkUpdate(true), box = $('#chkres'); if (!box) return;
-        if (r?.error) box.innerHTML = `<p class="note ${r.error === unavailableText ? '' : 'warn'}">${esc(r.error)}</p>`;
+        if (r?.error) box.innerHTML = `<p class="note ${r.error === unavailableText ? '' : 'warn'}" style="user-select:text">${esc(r.error)}</p>`;
         else if (r?.available) { box.innerHTML = `<p class="note">새 버전 <b>${esc(r.version)}</b>이 있습니다. <button id="goup" style="margin-left:6px">보기</button></p>`; $('#goup').onclick = () => { closeDlg(); S.update.open = true; hooks.renderUpdate(); }; }
         else if (r) box.innerHTML = `<p class="note ok">최신 버전입니다. <span class="sub">(확인 ${(r.elapsedMs / 1000).toFixed(1)}초)</span></p>`;
         else box.innerHTML = '<p class="note warn">확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.</p>';

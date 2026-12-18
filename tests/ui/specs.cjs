@@ -343,6 +343,7 @@ test('33 설정의 환경 점검: 막힌 항목이 있으면 경고와 복사 �
   await page.waitForSelector('#selfchk'); await page.click('#selfchk');
   await page.waitForSelector('#modal >> text=막힌 항목이 1개');
   assert.match(await page.locator('#modal').innerText(), /복구 도구\(qpdf\) 실행/);
+  assert.match(await page.locator('#modal').innerText(), /업데이트용 접속 확인에서 막힌 항목이 1개/);   // 네트워크 항목은 PDF 열기 경고와 따로 센다
   assert.ok(await page.locator('#modal button:has-text("결과 복사")').count() === 1);
   await page.keyboard.press('Escape');
 }));

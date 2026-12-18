@@ -37,15 +37,18 @@ export function openFailDlg(list) {
 
 export async function dlgSelfCheck() {
   let items;
+  toast('점검하는 중입니다(네트워크 확인에 몇 초 걸릴 수 있습니다)');
   try { items = await inv('self_check'); } catch (e) { toast(errText(e)); return; }
-  const bad = items.filter(i => !i.ok);
+  const NET = i => i.name.startsWith('업데이트용');
+  const bad = items.filter(i => !i.ok && !NET(i)), netBad = items.filter(i => !i.ok && NET(i));
   const text = `모두의 PDF ${S.info.version || ''} / ${S.info.os || ''}\n` + items.map(i => `[${i.ok ? '통과' : '막힘'}] ${i.name}: ${i.detail}`).join('\n');
   const rows = items.map(i => `<div class="chk ${i.ok ? 'ok' : 'bad'}"><b>${i.ok ? '통과' : '막힘'}</b><span><span class="n">${esc(i.name)}</span><br><span class="sub" style="user-select:text">${esc(i.detail)}</span></span></div>`).join('');
   const sum = bad.length
     ? `<p class="note warn">막힌 항목이 ${bad.length}개 있습니다. 보안 프로그램이나 폴더 권한 때문일 수 있으니 이 결과를 복사해 보안 담당자에게 전달하세요.</p>`
     : '<p class="note ok">앱에 필요한 구성 요소가 모두 정상입니다. 열리지 않는 파일이 있다면 그 파일 자체의 문제입니다(열기 실패 화면의 진단을 확인하세요).</p>';
+  const netNote = netBad.length ? `<p class="note warn">업데이트용 접속 확인에서 막힌 항목이 ${netBad.length}개 있습니다. PDF 열기와는 무관하고 자동 업데이트만 영향을 받습니다. 급하면 설정의 "릴리스 목록"으로 브라우저에서 설치 파일을 받아 설치할 수 있습니다.</p>` : '';
   return openDlg({
-    title: '환경 점검', body: sum + rows,
+    title: '환경 점검', body: sum + netNote + rows,
     buttons: [{ t: '결과 복사', f: async () => { toast((await copyText(text)) ? '점검 결과를 복사했습니다' : '복사하지 못했습니다. 화면의 글자를 직접 선택해 복사하세요'); } }, { t: '닫기', c: 'pri' }],
   });
 }

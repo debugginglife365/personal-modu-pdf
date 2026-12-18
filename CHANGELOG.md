@@ -9,6 +9,9 @@
   off and the file is retried before qpdf is used.
 - Settings -> Troubleshooting -> "Environment check": tests that the PDF engine, qpdf, the temp folder and the
   data folder really work, and shows the app path to ask security staff to allow.
+- Update failures show the whole cause chain instead of only "error sending request". The environment check also
+  tests, step by step, where the route to GitHub stops (DNS, direct connection on port 443, Windows proxy / PAC
+  settings) under "update" items, kept separate from the PDF-opening checks.
 
 ## 0.1.3 (2026-12-18)
 - New app icon: a PDF page with a green shield (everything stays on this PC). Source: docs/design/icon.svg.

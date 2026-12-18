@@ -602,7 +602,9 @@ pub struct AppInfo {
 #[tauri::command(async)]
 pub fn self_check(state: S<'_>) -> Vec<modupdf_engine::diag::CheckItem> {
     let dir = state.settings_path.as_ref().and_then(|p| p.parent().map(|d| d.to_path_buf()));
-    modupdf_engine::diag::self_check(dir.as_deref())
+    let mut v = modupdf_engine::diag::self_check(dir.as_deref());
+    v.extend(crate::updater::net_checks());
+    v
 }
 
 #[tauri::command(async)]

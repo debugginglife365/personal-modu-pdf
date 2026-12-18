@@ -358,3 +358,5 @@ type Settings = {
 
 - 열기 순서: ① 파일 맨 앞·뒤 분석(`diag::probe`) → `%PDF-`가 없으면 즉시 `NOT_PDF` → ② pdfium → ③ 앞뒤 쓰레기 제거(`diag::cheap_repair`, 외부 프로그램 없음) → ④ qpdf 복구 → ⑤ 실패하면 단계별 결과를 `detail`(여러 줄)에 담아 `CORRUPT`/`QPDF_BLOCKED`.
 - `self_check()` → `{name, ok, detail}[]`: 앱 실행 파일 위치, pdfium 불러오기·내장 샘플 PDF 열기·그리기, qpdf 위치·실행, 임시 폴더, 데이터 폴더 쓰기. 보안 프로그램 허용 목록 등록에 쓸 경로가 첫 항목이다.
+
+`self_check` 는 PDF 열기 점검 뒤에 이름이 `업데이트용 · `으로 시작하는 항목(GitHub DNS, 443 직접 연결, Windows 프록시 설정)을 덧붙인다. UI는 이 항목의 실패를 PDF 열기 경고와 따로 센다. `update_check`/`update_download` 의 NETWORK 오류 메시지는 원인 사슬(`A ← B ← C`)을 포함한다.

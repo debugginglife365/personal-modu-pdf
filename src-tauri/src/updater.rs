@@ -29,6 +29,95 @@ pub struct UpdateInfo {
     pub elapsed_ms: u64,
 }
 
+/// 오류와 그 원인 사슬을 한 줄로 만든다("error sending request" 만으로는 원인을 알 수 없다).
+fn chain(e: &dyn std::error::Error) -> String {
+    let mut s = e.to_string();
+    let mut cur = e.source();
+    while let Some(c) = cur {
+        let t = c.to_string();
+        if !s.contains(&t) {
+            s.push_str(" ← ");
+            s.push_str(&t);
+        }
+        cur = c.source();
+    }
+    s
+}
+
+const NET_HINT: &str = " (설정의 \"환경 점검\"에서 \"업데이트용\" 항목으로 막힌 곳을 볼 수 있습니다)";
+
+/// Windows 인터넷 옵션의 프록시 설정을 읽는다(고정 프록시, 자동 구성 스크립트 PAC).
+fn proxy_info() -> (String, bool) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let out = std::process::Command::new("reg")
+            .args(["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings"])
+            .creation_flags(0x0800_0000)
+            .output();
+        let text = match out {
+            Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
+            Err(e) => return (format!("프록시 설정을 읽지 못했습니다({e})"), false),
+        };
+        let val = |key: &str| -> Option<String> {
+            text.lines().find_map(|l| {
+                let t: Vec<&str> = l.split_whitespace().collect();
+                (t.len() >= 3 && t[0].eq_ignore_ascii_case(key)).then(|| t[2..].join(" "))
+            })
+        };
+        let enabled = val("ProxyEnable").map(|v| v.ends_with('1')).unwrap_or(false);
+        let server = if enabled { val("ProxyServer") } else { None };
+        let pac = val("AutoConfigURL");
+        let auto = val("AutoDetect").map(|v| v.ends_with('1')).unwrap_or(false);
+        let mut parts = Vec::new();
+        parts.push(match &server { Some(s) => format!("고정 프록시 {s}"), None => "고정 프록시 없음".to_string() });
+        if let Some(p) = &pac { parts.push(format!("자동 구성 스크립트(PAC) {p}")); }
+        if auto { parts.push("프록시 자동 감지 켜짐".to_string()); }
+        (parts.join(" · "), pac.is_some() || auto)
+    }
+    #[cfg(not(windows))]
+    {
+        ("Windows에서만 확인합니다".to_string(), false)
+    }
+}
+
+/// 업데이트 서버(GitHub)까지 어디서 막히는지 단계별로 확인한다. 문서나 개인 정보는 보내지 않는다.
+pub fn net_checks() -> Vec<modupdf_engine::diag::CheckItem> {
+    use modupdf_engine::diag::CheckItem;
+    use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+    use std::time::{Duration, Instant};
+    let mk = |n: &str, ok: bool, d: String| CheckItem { name: format!("업데이트용 · {n}"), ok, detail: d };
+    let mut v = Vec::new();
+    let addrs: Vec<SocketAddr> = match ("github.com", 443).to_socket_addrs() {
+        Ok(a) => a.collect(),
+        Err(e) => {
+            v.push(mk("GitHub 주소 찾기(DNS)", false, format!("실패: {e}. 이 PC에서 이름 해석이 안 되거나 프록시를 거쳐야 하는 망입니다")));
+            Vec::new()
+        }
+    };
+    let mut direct_ok = false;
+    if !addrs.is_empty() {
+        v.push(mk("GitHub 주소 찾기(DNS)", true, addrs.iter().map(|a| a.ip().to_string()).collect::<Vec<_>>().join(", ")));
+        let t0 = Instant::now();
+        let mut last = String::new();
+        for a in addrs.iter().take(3) {
+            match TcpStream::connect_timeout(a, Duration::from_secs(5)) {
+                Ok(_) => { direct_ok = true; break; }
+                Err(e) => last = format!("{a}: {e}"),
+            }
+        }
+        v.push(mk(
+            "GitHub 직접 연결(443)",
+            direct_ok,
+            if direct_ok { format!("연결됨 ({} ms)", t0.elapsed().as_millis()) } else { format!("실패 ({last}). 브라우저는 열리는데 여기만 실패하면 프록시를 거쳐야 하는 망입니다") },
+        ));
+    }
+    let (info, may_pac) = proxy_info();
+    let pac_problem = may_pac && !direct_ok;
+    v.push(mk("Windows 프록시 설정", !pac_problem, if pac_problem { format!("{info}. 이 앱은 자동 구성 스크립트(PAC)를 따르지 못하니, 직접 연결이 막힌 망에서는 업데이트 확인이 실패합니다") } else { info }));
+    v
+}
+
 pub async fn check(app: &AppHandle) -> Result<(UpdateInfo, Option<tauri_plugin_updater::Update>)> {
     let ep = endpoint()?;
     let updater = app
@@ -48,7 +137,7 @@ pub async fn check(app: &AppHandle) -> Result<(UpdateInfo, Option<tauri_plugin_u
             Ok((info, Some(u)))
         }
         Ok(None) => Ok((UpdateInfo { available: false, current_version: current, version: None, notes: None, date: None, elapsed_ms }, None)),
-        Err(e) => Err(Error::new("NETWORK", format!("업데이트를 확인하지 못했습니다: {e}"))),
+        Err(e) => Err(Error::new("NETWORK", format!("업데이트를 확인하지 못했습니다: {}{NET_HINT}", chain(&e)))),
     }
 }
 
@@ -79,7 +168,7 @@ pub async fn update_download(app: AppHandle, state: State<'_, AppState>) -> Resu
             || {},
         )
         .await
-        .map_err(|e| Error::new("NETWORK", format!("업데이트를 내려받지 못했습니다: {e}")))?;
+        .map_err(|e| Error::new("NETWORK", format!("업데이트를 내려받지 못했습니다: {}{NET_HINT}", chain(&e))))?;
     *lock(&state.pending_bytes)? = Some(bytes);
     *lock(&state.pending_update)? = Some(u);
     Ok(())
@@ -120,4 +209,32 @@ pub fn check_on_start(app: AppHandle) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fmt;
+
+    #[derive(Debug)]
+    struct Inner;
+    impl fmt::Display for Inner { fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "connection refused") } }
+    impl std::error::Error for Inner {}
+    #[derive(Debug)]
+    struct Outer(Inner);
+    impl fmt::Display for Outer { fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "error sending request") } }
+    impl std::error::Error for Outer { fn source(&self) -> Option<&(dyn std::error::Error + 'static)> { Some(&self.0) } }
+
+    #[test]
+    fn error_chain_shows_root_cause() {
+        assert_eq!(chain(&Outer(Inner)), "error sending request ← connection refused");
+    }
+
+    #[test]
+    fn net_checks_report_each_step() {
+        let v = net_checks();
+        assert!(v.len() >= 2 && v.iter().all(|i| i.name.starts_with("업데이트용 · ")), "{v:?}");
+        assert!(v.iter().any(|i| i.name.contains("프록시")));
+        for i in &v { println!("{} | {} | {}", i.ok, i.name, i.detail); }
+    }
 }
