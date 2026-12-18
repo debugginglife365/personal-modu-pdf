@@ -4,12 +4,15 @@ import { S, D, vis, curIndex } from './state.js';
 import { inv } from './api.js';
 import { thumbHTML, lazyThumbs } from './thumbs.js';
 import { syncCur } from './viewer.js';
+import { track } from './gesture.js';
+import { movePages } from './docs.js';
 
 const toc = { key: '', items: null };
 export function renderSide() {
   const d = D(), s = $('#side');
   const show = d && S.side && S.mode !== 'organize' && S.mode !== 'tools';
   s.style.display = show ? '' : 'none';
+  s.onpointerdown = sideDown;   // 썸네일을 끌어 순서 바꾸기
   if (!show) { s.innerHTML = ''; return; }
   const top = $('#sidelist')?.scrollTop || 0, w = matchMedia('(max-width:1180px)').matches ? 92 : 112, v = vis(d), cur = curIndex(d);
   let list;
@@ -33,4 +36,45 @@ async function ensureToc(d) {
   toc.key = key; toc.items = null;
   try { toc.items = await inv('get_toc', { docId: d.id }); } catch { toc.items = []; }
   if (D() === d && S.sideTab === 'outline') { const sl = $('#sidelist'); if (sl) { const top = sl.scrollTop; sl.innerHTML = outlineHTML(d, vis(d), curIndex(d)); sl.scrollTop = top; syncCur(); } }
+}
+
+// ---- 썸네일을 끌어 쪽 순서 바꾸기(보기 화면). 한 쪽씩 옮기고, 놓으면 실행 취소 알림이 뜬다.
+let insEl = null;
+function insAt(l) {
+  if (!l) { insEl?.remove(); insEl = null; return; }
+  if (!insEl) { insEl = document.createElement('div'); insEl.className = 'insline'; document.body.append(insEl); }
+  Object.assign(insEl.style, { left: l.left + 'px', top: l.top + 'px', width: l.width + 'px', height: '4px' });
+}
+function sideDown(e) {
+  if (e.button !== 0 || S.sideTab !== 'thumb') return;
+  const el = e.target.closest('.sthumb'), d = D(); if (!el || !d) return;
+  const from = +el.dataset.idx, page = vis(d)[from], list = $('#sidelist'); if (!page || !list) return;
+  const x0 = e.clientX, y0 = e.clientY;
+  let dragging = false, ghost = null, target = null, ly = y0, lx = x0, timer = null;
+  const update = () => {
+    const ts = [...list.querySelectorAll('.sthumb')]; if (!ts.length) return;
+    let at = ts.length;
+    for (let i = 0; i < ts.length; i++) { const r = ts[i].getBoundingClientRect(); if (ly < r.top + r.height / 2) { at = i; break; } }
+    const ref = (at < ts.length ? ts[at] : ts[ts.length - 1]).getBoundingClientRect(), lr = list.getBoundingClientRect();
+    target = at;
+    insAt({ left: ref.left, width: ref.width, top: Math.min(Math.max(at < ts.length ? ref.top - 2 : ref.bottom + 1, lr.top), lr.bottom - 4) });
+    ghost.style.left = lx + 14 + 'px'; ghost.style.top = ly + 12 + 'px';
+  };
+  const clean = () => { ghost?.remove(); insAt(null); clearInterval(timer); };
+  track(ev => {
+    lx = ev.clientX; ly = ev.clientY;
+    if (!dragging) {
+      if (Math.hypot(lx - x0, ly - y0) < 6) return;
+      dragging = true; ghost = document.createElement('div'); ghost.className = 'ghost-drag'; ghost.textContent = `${from + 1}쪽 옮기는 중 (Esc 취소)`; document.body.append(ghost);
+      timer = setInterval(() => { const r = list.getBoundingClientRect(), v = ly < r.top + 40 ? -12 : ly > r.bottom - 40 ? 12 : 0; if (v) { list.scrollTop += v; update(); } }, 30);
+    }
+    update();
+  }, () => {
+    const tg = target; clean();
+    if (!dragging) return;
+    // 끌기가 끝나면 브라우저가 클릭을 하나 더 만들어 그 쪽으로 이동해 버리므로 한 번만 막는다
+    const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => removeEventListener('click', stop, { capture: true }), 60);
+    if (tg != null) movePages([page.id], tg);
+  }, clean);
 }

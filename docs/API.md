@@ -173,7 +173,7 @@ type DocSummary = { id: number, name: string, pageCount: number, dirty: boolean,
 | 명령 | 인자 | 반환 |
 |---|---|---|
 | `mask_find_words` | `docId, words: string[], caseSensitive?` | `{ candidates: MaskCandidate[], pagesWithoutText: number[] }` |
-| `mask_find_pii` | `docId, kinds: ("rrn"\|"phone"\|"email"\|"account"\|"card")[], pageIds?: number[]` | 같음. `kind`별 후보 |
+| `mask_find_pii` | `docId, kinds: ("rrn"\|"phone"\|"email"\|"account"\|"card"\|"biz"\|"license"\|"passport")[], pageIds?: number[]` | 같음. `kind`별 후보 |
 | `mask_apply` | `docId, candidateIds: number[], color?: string` | `DocState` — 후보를 가림상자로 바꿈(실행 취소 1번에 전체) |
 | `mask_clear_candidates` | `docId` | `void` |
 | `verify_saved` | `path, password?: string` | `VerifyReport` — 이미 저장된 파일의 글자 재추출 검사(수동 확인용) |
@@ -362,4 +362,6 @@ type Settings = {
 `self_check` 는 PDF 열기 점검 뒤에 이름이 `업데이트용 · `으로 시작하는 항목(GitHub DNS, 443 직접 연결, Windows 프록시 설정)을 덧붙인다. UI는 이 항목의 실패를 PDF 열기 경고와 따로 센다. `update_check`/`update_download` 의 NETWORK 오류 메시지는 원인 사슬(`A ← B ← C`)을 포함한다.
 
 호환 읽기(0.1.5): `open_documents` 는 직접 읽은 내용이 PDF가 아니면 `compat::read_via_python`(동봉 `python\python.exe` + `read_file.py`, 표준 출력으로 받은 바이트만 메모리에서 사용)으로 다시 읽는다. 성공하면 `warnings` 에 "호환 읽기" 안내가 붙고, 실패하면 `NOT_PDF` 의 `detail` 에 이유가 덧붙는다. 개발·시험용 환경 변수 `MODUPDF_PYTHON`/`MODUPDF_PYREAD`. `self_check` 에 "호환 읽기(python.exe)" 항목이 추가된다.
+
+0.1.6: `app_info` 에 `exe`(실행 파일 경로), `python`(호환 읽기 python.exe 경로)가 추가됐다. `self_check` 의 "업데이트용" 항목에 Windows가 알려 준 프록시와 `CONNECT github.com:443` 결과가 들어간다. 업데이트 확인·내려받기는 `netproxy::proxy_for_url`(WinHTTP: PAC·자동 감지·고정)로 얻은 프록시를 쓴다.
 

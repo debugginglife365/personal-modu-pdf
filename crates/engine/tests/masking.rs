@@ -6,7 +6,7 @@ use modupdf_engine::types::*;
 use modupdf_engine::*;
 
 fn kinds_all() -> Vec<Kind> {
-    vec![Kind::Rrn, Kind::Phone, Kind::Email, Kind::Account, Kind::Card]
+    vec![Kind::Rrn, Kind::Phone, Kind::Email, Kind::Account, Kind::Card, Kind::Biz, Kind::License, Kind::Passport]
 }
 fn found(s: &str, k: Kind) -> Vec<String> {
     pii::find_all(s, &kinds_all()).into_iter().filter(|x| x.0 == k).map(|x| x.3).collect()
@@ -179,4 +179,31 @@ fn verify_detects_remaining_text() {
     let rep = text::verify_pdf_bytes(std::fs::read(&out).unwrap(), None, &["900101-1234567".into()]).unwrap();
     assert_eq!(rep.secrets_found, 1);
     let _ = &mut s;
+}
+
+#[test]
+fn pii_extended_formats_0_1_6() {
+    // 지역번호 괄호 표기는 여는 괄호까지 한 덩어리로 가린다
+    assert_eq!(found("연락처 (02) 123-4567", Kind::Phone), vec!["(02) 123-4567"]);
+    assert_eq!(found("(031)123-4567", Kind::Phone), vec!["(031)123-4567"]);
+    // 050 안심번호는 전화로 분류한다(계좌로 잘못 분류하지 않는다)
+    assert_eq!(found("0507-1234-5678", Kind::Phone), vec!["0507-1234-5678"]);
+    assert!(found("050-1234-5678", Kind::Account).is_empty());
+    // 사업자등록번호: 검증 숫자가 맞으면 사업자번호, 틀리면 계좌 후보로 남긴다(놓치지 않는다)
+    assert!(pii::biz_checksum_ok("1234567891"));
+    assert_eq!(found("사업자등록번호 123-45-67891", Kind::Biz), vec!["123-45-67891"]);
+    assert!(found("123-45-67890", Kind::Biz).is_empty() && !found("123-45-67890", Kind::Account).is_empty());
+    // 운전면허, 여권(구형·신형)
+    assert_eq!(found("면허 11-12-123456-78", Kind::License), vec!["11-12-123456-78"]);
+    assert_eq!(found("여권 M12345678", Kind::Passport), vec!["M12345678"]);
+    assert_eq!(found("여권 M123A4567", Kind::Passport), vec!["M123A4567"]);
+    assert!(found("MODEL12345678X", Kind::Passport).is_empty(), "영문 단어 속 숫자열은 여권이 아니다");
+    // 15자리 카드(4-6-5)는 카드로 분류
+    assert_eq!(found("카드 3782 822463 10005", Kind::Card), vec!["3782 822463 10005"]);
+    // 전각 숫자(PDF에서 가끔 나온다)도 같은 위치에서 찾는다
+    let r = pii::find_all("９００１０１-１２３４５６７", &kinds_all());
+    assert_eq!(r.len(), 1);
+    assert_eq!((r[0].1, r[0].2), (0, 14));
+    // 날짜·금액은 여전히 후보가 되지 않는다
+    assert!(pii::find_all("2026-12-18 합계 1,234,567원", &kinds_all()).is_empty());
 }

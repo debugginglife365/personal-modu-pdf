@@ -8,7 +8,7 @@ import { paintPage, V } from './viewer.js';
 import { mutate, refresh } from './docs.js';
 import { B } from './icons.js';
 
-const KIND = { word: '단어', rrn: '주민등록번호', phone: '전화번호', email: '이메일', account: '계좌번호', card: '카드번호' };
+const KIND = { word: '단어', rrn: '주민등록번호', phone: '전화번호', email: '이메일', account: '계좌번호', card: '카드번호', biz: '사업자등록번호', license: '운전면허번호', passport: '여권번호' };
 const COLORS = [['#000000', '검정'], ['#ffffff', '흰색'], ['mosaic', '모자이크']];
 
 export function maskInspector(d) {
@@ -22,7 +22,7 @@ export function maskInspector(d) {
   const total = maskCount(d), cp = curPage(d);
   return `<h4>가림 색</h4><div class="seg">${COLORS.map(x => `<button style="flex:1;padding:3px" class="${S.maskColor === x[0] ? 'on' : ''}" data-act="maskColor" data-arg="${x[0]}" aria-pressed="${S.maskColor === x[0]}">${x[1]}</button>`).join('')}</div>
   <h4>단어 입력해 모두 가리기</h4><div style="display:flex;gap:6px"><input type="text" id="word" placeholder="예: 홍길동 (쉼표로 여러 개)" aria-label="가릴 단어" style="flex:1;min-width:0">${B('wordFind', { t: '찾기', c: '' })}</div>
-  <h4>빠르게 찾기</h4>${B('autoFind', { i: 'search', t: '개인정보 자동 찾기', c: 'pri full' })}<p class="sub">주민번호·전화·이메일·계좌·카드. 바로 가리지 않고 먼저 목록을 보여 줍니다.</p>
+  <h4>빠르게 찾기</h4>${B('autoFind', { i: 'search', t: '개인정보 자동 찾기', c: 'pri full' })}<p class="sub">주민번호·전화·이메일·계좌·카드·사업자번호·면허·여권. 바로 가리지 않고 먼저 목록을 보여 줍니다.</p>
   <h4>선택한 가림</h4>${selMask ? `<div class="row">${B('everyPage', { t: '모든 쪽에 반복', c: '' })}${B('delObj', { t: '지우기', c: 'danger' })}</div>` : '<p class="sub">가림 상자를 누르면 옮기거나 크기를 바꿀 수 있습니다.</p>'}
   <h4>가림 ${num(total)}곳</h4>${B('clearPage', { t: '이 쪽 가림 모두 지우기', c: 'full', dis: !cp?.overlays.some(o => o.type === 'mask') })}
   <p class="note" style="margin-top:14px">저장하면 문서 전체를 그림으로 다시 만들어 가린 글자를 완전히 없앱니다. 원본 파일은 그대로 둡니다.</p>`;
@@ -51,7 +51,7 @@ export function processFind(d, res, label) {
 export async function autoFind() {
   const d = D(); if (!d) return;
   hooks.closeFind?.(); d.cands = null;
-  try { processFind(d, await inv('mask_find_pii', { docId: d.id, kinds: ['rrn', 'phone', 'email', 'account', 'card'] }), '개인정보를'); } catch (e) { toast(errText(e)); }
+  try { processFind(d, await inv('mask_find_pii', { docId: d.id, kinds: ['rrn', 'phone', 'email', 'account', 'card', 'biz', 'license', 'passport'] }), '개인정보를'); } catch (e) { toast(errText(e)); }
 }
 export async function wordFind() {
   const d = D(); if (!d) return;

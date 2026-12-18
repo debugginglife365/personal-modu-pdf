@@ -9,6 +9,9 @@ pub enum Kind {
     Email,
     Account,
     Card,
+    Biz,
+    License,
+    Passport,
 }
 
 impl Kind {
@@ -19,6 +22,9 @@ impl Kind {
             Kind::Email => "email",
             Kind::Account => "account",
             Kind::Card => "card",
+            Kind::Biz => "biz",
+            Kind::License => "license",
+            Kind::Passport => "passport",
         }
     }
     pub fn parse(s: &str) -> Option<Kind> {
@@ -28,6 +34,9 @@ impl Kind {
             "email" => Kind::Email,
             "account" => Kind::Account,
             "card" => Kind::Card,
+            "biz" => Kind::Biz,
+            "license" => Kind::License,
+            "passport" => Kind::Passport,
             _ => return None,
         })
     }
@@ -49,7 +58,7 @@ fn phone_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     // 휴대폰 010/011/016/017/018/019, 서울 02, 지역 0[3-6][1-5], 인터넷전화 070, 대표번호 1[5-9]xx-xxxx, +82 표기
     re(&R, &format!(
-        r"(?:^|[^0-9])((?:\+82{s}?0?|0)(?:1[016-9]|2|3[1-3]|4[1-4]|5[1-5]|6[1-4]|70|80){s}?[0-9]{{3,4}}{s}?[0-9]{{4}}|1[5-9][0-9]{{2}}{s}?[0-9]{{4}})(?:[^0-9]|$)",
+        r"(?:^|[^0-9])(\(?(?:\+82{s}?0?|0)(?:1[016-9]|2|3[1-3]|4[1-4]|5[1-5]|50[0-9]?|6[1-4]|70|80)\)?{s}?[0-9]{{3,4}}{s}?[0-9]{{4}}|1[5-9][0-9]{{2}}{s}?[0-9]{{4}})(?:[^0-9]|$)",
         s = SEP
     ))
 }
@@ -64,7 +73,47 @@ fn account_re() -> &'static Regex {
 }
 fn card_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    re(&R, &format!(r"(?:^|[^0-9])([0-9]{{4}}(?:{s}?[0-9]{{4}}){{3}})(?:[^0-9]|$)", s = r"[ \t\-\u{2010}\u{2011}\u{2013}\u{FF0D}]"))
+    re(&R, &format!(r"(?:^|[^0-9])([0-9]{{4}}(?:{s}?[0-9]{{4}}){{3}}|3[47][0-9]{{2}}{s}?[0-9]{{6}}{s}?[0-9]{{5}})(?:[^0-9]|$)", s = r"[ \t\-\u{2010}\u{2011}\u{2013}\u{FF0D}]"))
+}
+fn biz_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    // 사업자등록번호 3-2-5. 검증 숫자가 맞을 때만 사업자번호로 본다(아니면 계좌 후보로 남는다).
+    re(&R, r"(?:^|[^0-9])([0-9]{3}[\-\u{2010}\u{2011}\u{2013}\u{FF0D} ][0-9]{2}[\-\u{2010}\u{2011}\u{2013}\u{FF0D} ][0-9]{5})(?:[^0-9]|$)")
+}
+fn license_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    // 운전면허번호 2-2-6-2
+    re(&R, r"(?:^|[^0-9])([0-9]{2}[\-\u{2010}\u{2011}\u{2013}\u{FF0D} ][0-9]{2}[\-\u{2010}\u{2011}\u{2013}\u{FF0D} ][0-9]{6}[\-\u{2010}\u{2011}\u{2013}\u{FF0D} ][0-9]{2})(?:[^0-9]|$)")
+}
+fn passport_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    // 여권번호: 구형 영문 1자 + 숫자 8자리, 신형 영문 1자 + 숫자 3 + 영문 1 + 숫자 4
+    re(&R, r"(?:^|[^A-Za-z0-9])([MSROD](?:[0-9]{8}|[0-9]{3}[A-Z][0-9]{4}))(?:[^A-Za-z0-9]|$)")
+}
+
+/// 사업자등록번호 검증 숫자
+pub fn biz_checksum_ok(digits: &str) -> bool {
+    let d: Vec<u32> = digits.chars().filter_map(|c| c.to_digit(10)).collect();
+    if d.len() != 10 {
+        return false;
+    }
+    let w = [1, 3, 7, 1, 3, 7, 1, 3, 5];
+    let mut s: u32 = d[..9].iter().zip(w.iter()).map(|(a, b)| a * b).sum();
+    s += d[8] * 5 / 10;
+    (10 - s % 10) % 10 == d[9]
+}
+
+/// 전각 숫자·영문을 반각으로 바꾼다(글자 수는 그대로라 위치가 어긋나지 않는다).
+fn halfwidth(t: &str) -> String {
+    t.chars()
+        .map(|c| match c {
+            '\u{FF10}'..='\u{FF19}' => char::from_u32(c as u32 - 0xFF10 + '0' as u32).unwrap_or(c),
+            '\u{FF21}'..='\u{FF3A}' => char::from_u32(c as u32 - 0xFF21 + 'A' as u32).unwrap_or(c),
+            '\u{FF41}'..='\u{FF5A}' => char::from_u32(c as u32 - 0xFF41 + 'a' as u32).unwrap_or(c),
+            '\u{FF0D}' => '-',
+            _ => c,
+        })
+        .collect()
 }
 
 pub fn luhn_ok(digits: &str) -> bool {
@@ -99,13 +148,15 @@ pub fn rrn_checksum_ok(digits: &str) -> bool {
 
 /// (종류, 시작, 끝) 글자 구간(문자 단위 인덱스)
 pub fn find_all(text: &str, kinds: &[Kind]) -> Vec<(Kind, usize, usize, String)> {
+    let normalized = halfwidth(text);
+    let text: &str = &normalized;
     // 바이트 위치 → 글자 위치
     let char_idx: Vec<usize> = text.char_indices().map(|(b, _)| b).collect();
     let to_char = |b: usize| char_idx.partition_point(|x| *x < b);
     let mut out: Vec<(Kind, usize, usize, String)> = vec![];
     let mut taken: Vec<(usize, usize)> = vec![];
     // 우선순위: 이메일 > 주민번호 > 카드 > 전화 > 계좌(애매한 숫자열이라 마지막)
-    let order = [Kind::Email, Kind::Rrn, Kind::Card, Kind::Phone, Kind::Account];
+    let order = [Kind::Email, Kind::Rrn, Kind::Card, Kind::Biz, Kind::License, Kind::Passport, Kind::Phone, Kind::Account];
     for k in order {
         if !kinds.contains(&k) {
             continue;
@@ -116,6 +167,9 @@ pub fn find_all(text: &str, kinds: &[Kind]) -> Vec<(Kind, usize, usize, String)>
             Kind::Phone => (phone_re(), 1),
             Kind::Account => (account_re(), 1),
             Kind::Card => (card_re(), 1),
+            Kind::Biz => (biz_re(), 1),
+            Kind::License => (license_re(), 1),
+            Kind::Passport => (passport_re(), 1),
         };
         // 겹침 없이 찾으려고 캡처 경계가 숫자에 맞물리는 경우를 위해 한 글자씩 앞으로 이동하며 찾는다
         let mut pos = 0;
@@ -135,6 +189,7 @@ pub fn find_all(text: &str, kinds: &[Kind]) -> Vec<(Kind, usize, usize, String)>
             let ok = match k {
                 Kind::Account => digits.len() >= 9 && digits.len() <= 16 && !looks_like_date_or_amount(&s_txt),
                 Kind::Card => !s_txt.is_empty(),
+                Kind::Biz => biz_checksum_ok(&digits),
                 _ => true,
             };
             if !ok {
@@ -160,6 +215,7 @@ pub fn preview(s: &str, kind: Kind) -> String {
     let keep = match kind {
         Kind::Email => chars.iter().position(|c| *c == '@').map(|p| p.min(2)).unwrap_or(2),
         Kind::Rrn => 7.min(chars.len()),
+        Kind::Passport => 1,
         _ => 3.min(chars.len()),
     };
     chars

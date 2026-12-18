@@ -53,7 +53,7 @@ test('02 되돌리기 토스트는 그 작업·그 문서에만 유효', async c
 test('03 서명·날짜는 보이는 영역 가운데에 들어감', async c => run(c, {}, async app => {
   const { page } = app; await openDoc(app); await page.keyboard.press('F8'); await sleep(300);
   await page.evaluate(() => { const st = document.querySelector('#stage'); const b = document.querySelectorAll('.pbox')[1]; st.scrollTop = b.offsetTop - 200; }); await sleep(300);
-  await page.click('[data-vault="q-date"]'); await sleep(400);
+  await page.click('[data-vault="q-date"]'); await sleep(300); await page.keyboard.press('Enter'); await sleep(400);
   const r = await page.evaluate(() => {
     const d = window.__modupdf.S.docs[0], idx = d.st.pages.findIndex(p => p.overlays.length), o = document.querySelectorAll('.pbox')[idx].querySelector('.obj').getBoundingClientRect(), st = document.querySelector('#stage').getBoundingClientRect(), pb = document.querySelectorAll('.pbox')[idx].getBoundingClientRect();
     const t = Math.max(st.top, pb.top), b = Math.min(st.bottom, pb.bottom);
@@ -115,7 +115,9 @@ test('08 슬라이더를 쓴 뒤에도 Delete와 단축키가 동작', async c =
 
 test('09 긴 글자는 줄이 바뀌고 더블클릭으로 고침', async c => run(c, {}, async app => {
   const { page } = app; await openDoc(app); await page.click('#tool [data-act=tools]'); await page.click('[data-arg="주석·글자 넣기"]'); await page.waitForSelector('#nt');
-  await page.fill('#nt', '이것은 아주 긴 문장입니다 '.repeat(8)); await page.keyboard.press('Enter'); await sleep(500);
+  await page.fill('#nt', '이것은 아주 긴 문장입니다 '.repeat(8)); await page.keyboard.press('Enter'); await sleep(300);
+  assert.ok(await page.locator('#placehint').count() === 1, '놓을 곳을 고르라는 안내가 보여야 함');
+  await page.keyboard.press('Enter'); await sleep(500);   // Enter = 보이는 가운데에 바로 넣기
   const r = await page.evaluate(() => { const o = window.__modupdf.S.docs[0].st.pages[0].overlays[0]; return o.rect.h; });
   assert.ok(r > 0.04, `여러 줄 높이여야 함 ${r}`);
   const b = await box(page, '.obj'); await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2); await page.waitForSelector('#et');
@@ -124,7 +126,7 @@ test('09 긴 글자는 줄이 바뀌고 더블클릭으로 고침', async c => r
 }));
 
 test('10 형광펜은 가로·세로를 따로 조절', async c => run(c, {}, async app => {
-  const { page } = app; await openDoc(app); await page.click('#tool [data-act=tools]'); await page.click('[data-arg="주석·글자 넣기"]'); await page.selectOption('#nk', 'hl'); await page.click('#db1'); await sleep(500);
+  const { page } = app; await openDoc(app); await page.click('#tool [data-act=tools]'); await page.click('[data-arg="주석·글자 넣기"]'); await page.selectOption('#nk', 'hl'); await page.click('#db1'); await sleep(300); await page.keyboard.press('Enter'); await sleep(500);
   const get = () => page.evaluate(() => window.__modupdf.S.docs[0].st.pages[0].overlays[0].rect);
   const r0 = await get(); const eh = await box(page, '.obj.sel .h[data-h="e"]');
   await page.mouse.move(eh.x + 3, eh.y + 3); await page.mouse.down(); await page.mouse.move(eh.x + 83, eh.y + 3, { steps: 5 }); await page.mouse.up(); await sleep(400);
@@ -164,6 +166,40 @@ test('14 페이지 정리에서 끌어서 순서 변경(포인터)', async c => 
   const a = await box(page, '.card >> nth=0'), z = await box(page, '.card >> nth=2');
   await page.mouse.move(a.x + 30, a.y + 40); await page.mouse.down(); await page.mouse.move(a.x + 60, a.y + 50, { steps: 3 }); await page.mouse.move(z.x + z.width - 5, z.y + 60, { steps: 6 }); await page.mouse.up(); await sleep(400);
   const m = await calls(app, 'pages_move'); assert.strictEqual(m.length, 1); assert.strictEqual(m[0].args.beforePageId, null);
+}));
+
+test('35 보기 화면 썸네일을 끌어 순서 변경, 끌기 뒤 클릭 이동은 막힘', async c => run(c, { viewport: { width: 1024, height: 700 } }, async app => {
+  const { page } = app; await openDoc(app);
+  await page.waitForSelector('.sthumb'); await sleep(200);
+  const a = await box(page, '.sthumb >> nth=0'), z = await box(page, '.sthumb >> nth=2');
+  const curBefore = await page.evaluate(() => document.querySelector('.sthumb.cur')?.dataset.idx);
+  await page.mouse.move(a.x + a.width / 2, a.y + 40); await page.mouse.down(); await page.mouse.move(a.x + a.width / 2, a.y + 60, { steps: 3 });
+  await page.mouse.move(z.x + z.width / 2, z.y + z.height - 4, { steps: 6 });
+  assert.ok(await page.locator('.insline').count() === 1, '놓을 위치 표시선이 보여야 함');
+  await page.mouse.up(); await sleep(400);
+  const m = await calls(app, 'pages_move'); assert.strictEqual(m.length, 1); assert.strictEqual(m[0].args.beforePageId, null);   // 맨 끝으로
+  assert.ok(await page.locator('.insline').count() === 0 && await page.locator('.ghost-drag').count() === 0, '끌기 표시가 정리돼야 함');
+  // 짧게 누르기만 하면 기존처럼 그 쪽으로 이동하고 순서는 그대로
+  const before = (await calls(app, 'pages_move')).length;
+  await page.click('.sthumb >> nth=1'); await sleep(200);
+  assert.strictEqual((await calls(app, 'pages_move')).length, before);
+  void curBefore;
+}));
+
+test('36 글자·날짜는 클릭한 곳에 놓이고 Esc로 취소', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app); await page.keyboard.press('F8'); await sleep(300);
+  await page.click('[data-vault="q-date"]'); await sleep(250);
+  assert.ok(await page.locator('#placehint').count() === 1 && await page.evaluate(() => document.body.classList.contains('placing')), '배치 모드 안내');
+  await page.keyboard.press('Escape'); await sleep(150);
+  assert.ok(await page.locator('#placehint').count() === 0, 'Esc로 취소');
+  assert.strictEqual((await calls(app, 'overlay_add')).length, 0, '취소하면 아무것도 넣지 않음');
+  await page.click('[data-vault="q-date"]'); await sleep(250);
+  const pb = await box(page, '.pbox >> nth=0'), tx = pb.x + pb.width * .25, ty = pb.y + Math.min(pb.height * .7, 300);   // 화면 안에 보이는 곳
+  await page.mouse.click(tx, ty); await sleep(500);
+  const o = await box(page, '.obj'); const cx = o.x + o.width / 2, cy = o.y + o.height / 2;
+  assert.ok(Math.abs(cx - tx) < 12 && Math.abs(cy - ty) < 12, `클릭한 곳 가운데에 놓여야 함 (${Math.round(cx - tx)}, ${Math.round(cy - ty)})`);
+  assert.ok(await page.locator('#placehint').count() === 0, '놓은 뒤 안내가 사라짐');
+  assert.strictEqual((await calls(app, 'overlay_add')).length, 1);
 }));
 
 test('15 보관함 서명을 쪽 위로 끌어다 놓기', async c => run(c, {}, async app => {
@@ -328,6 +364,10 @@ test('32 열기 실패: 이유·진단을 화면에 보여 주고 복사·환경
   const txt = await page.locator('#modal').innerText();
   assert.match(txt, /drm-file\.pdf/); assert.match(txt, /문서 보안\(DRM\)/); assert.match(txt, /FASOO/); assert.match(txt, /메모장/);
   assert.ok(await page.locator('#modal .diag').count() === 1);
+  // DRM 의심이면 보안팀 요청 문구 버튼이 있고, 문구에 실행 파일·보조 프로그램·열리지 않은 파일 이름이 들어간다
+  assert.ok(await page.locator('#modal button:has-text("보안팀 요청 문구 복사")').count() === 1);
+  const req = await page.evaluate(async () => (await import('./js/diag.js')).securityRequestText(['/t/drm-file.pdf']));
+  assert.match(req, /modupdf\.exe/); assert.match(req, /python\.exe/); assert.match(req, /drm-file\.pdf/); assert.match(req, /허용 프로그램으로 등록/);
   await page.click('#modal button:has-text("환경 점검")');
   await page.waitForSelector('#modal >> text=앱 실행 파일'); assert.strictEqual(await cnt(app, 'self_check'), 1);
   assert.match(await page.locator('#modal').innerText(), /통과/);

@@ -5,7 +5,7 @@ import { inv, errText, imageUrl, vaultUrl } from './api.js';
 import { toast, openDlg, closeDlg, radios, val } from './kit.js';
 import { track } from './gesture.js';
 import { ic, B } from './icons.js';
-import { placeVisible, placeOverlay, mk } from './edit.js';
+import { placeVisible, placeOverlay, armPlace, mk } from './edit.js';
 import { toViewFrac } from './viewer.js';
 import { pageById } from './state.js';
 
@@ -42,7 +42,7 @@ export function buildFor(id) {
   };
 }
 async function placeVisibleBy(id) { const b = buildFor(id); if (b) await placeVisible(b); }
-/** 보관함 칸을 누르면 눈에 보이는 가운데에, 끌면 놓은 곳에 넣는다. Delete가 보관함을 지우지 않도록 포커스는 두지 않는다 */
+/** 보관함 칸을 누르면 놓을 곳을 클릭하게 하고(Enter는 보이는 가운데), 끌면 놓은 곳에 넣는다. Delete가 보관함을 지우지 않도록 포커스는 두지 않는다 */
 export function vaultDown(e, btn) {
   const id = btn.dataset.vault, x0 = e.clientX, y0 = e.clientY;
   e.preventDefault(); document.activeElement?.blur?.();
@@ -54,7 +54,7 @@ export function vaultDown(e, btn) {
     ghost.style.left = ev.clientX + 12 + 'px'; ghost.style.top = ev.clientY + 10 + 'px';
   }, async ev => {
     const d = D(); const had = !!ghost; clean();
-    if (!had) { await placeVisibleBy(id); return; }
+    if (!had) { const b = buildFor(id); if (b) armPlace(b, name || '항목'); return; }   // 누르기만 하면 놓을 곳을 고르게 한다
     const box = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.pbox');
     if (!box) { toast('쪽 위에 놓아 주세요'); return; }
     const p = pageById(d, +box.dataset.page), [u, v] = toViewFrac(ev, box), b = buildFor(id); if (!p || !b) return;

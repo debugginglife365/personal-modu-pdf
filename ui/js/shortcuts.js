@@ -3,7 +3,7 @@ import { $ } from './util.js';
 import { S, D, hooks, vis, findOverlay } from './state.js';
 import { dlgOpen, getDlg, closeDlg, menuOpen, closeMenu, menuKey } from './kit.js';
 import { hasGesture, cancelGesture } from './gesture.js';
-import { selectObj, delObj, dupObj, nudge, dlgEditText } from './edit.js';
+import { selectObj, delObj, dupObj, nudge, dlgEditText, isPlacing, cancelPlace, placeArmedHere } from './edit.js';
 import { setSel, arrowOrganize, toggleFocus } from './organize.js';
 import { rotate, delPages, dupPages } from './docs.js';
 import { vaultDel } from './sign.js';
@@ -26,9 +26,12 @@ export function initShortcuts(A) {
     /* 슬라이더에 포커스가 있어도 방향키 말고는 평소 단축키가 동작한다 */
     if (t.matches?.('input[type=range]') && /^(Arrow|Home|End|Page)/.test(k)) return;
 
+    if (k === 'Enter' && isPlacing() && !dlgOpen() && !inField(t)) { stop(); placeArmedHere(); return; }
+
     if (k === 'Escape') {
       stop();
       if (hasGesture()) { cancelGesture(); return; }
+      if (isPlacing()) { cancelPlace(); return; }
       if (menuOpen()) { closeMenu(); return; }
       if (dlgOpen()) { if (!getDlg().sticky) closeDlg(); return; }
       if (S.find) { A.findClose(); return; }

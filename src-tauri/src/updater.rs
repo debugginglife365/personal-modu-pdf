@@ -81,6 +81,48 @@ fn proxy_info() -> (String, bool) {
     }
 }
 
+/// 프록시에 `CONNECT github.com:443`을 보내 보고 응답 줄로 판단한다(문서·개인 정보는 보내지 않는다).
+fn connect_via_proxy(px: &str) -> (bool, String) {
+    use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+    use std::time::Duration;
+    let hostport = px.trim_start_matches("http://");
+    let addrs: Vec<SocketAddr> = match hostport.to_socket_addrs() {
+        Ok(a) => a.collect(),
+        Err(e) => return (false, format!("프록시 주소를 찾지 못했습니다({e})")),
+    };
+    let mut conn = None;
+    let mut last = String::new();
+    for a in addrs.iter().take(2) {
+        match TcpStream::connect_timeout(a, Duration::from_secs(5)) {
+            Ok(x) => {
+                conn = Some(x);
+                break;
+            }
+            Err(e) => last = format!("{a}: {e}"),
+        }
+    }
+    let Some(mut s) = conn else { return (false, format!("프록시 {hostport}에 연결하지 못했습니다 ({last})")) };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(6)));
+    let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
+    if let Err(e) = s.write_all(b"CONNECT github.com:443 HTTP/1.1\r\nHost: github.com:443\r\n\r\n") {
+        return (false, format!("프록시에 요청을 보내지 못했습니다({e})"));
+    }
+    let mut buf = [0u8; 256];
+    let n = s.read(&mut buf).unwrap_or(0);
+    let head = String::from_utf8_lossy(&buf[..n]).to_string();
+    let line = head.lines().next().unwrap_or("").trim().to_string();
+    if line.contains(" 200") {
+        (true, format!("프록시 {hostport}를 거쳐 연결됩니다 ({line})"))
+    } else if line.contains(" 407") {
+        (false, format!("프록시 {hostport}가 로그인(인증)을 요구합니다 ({line}). 앱은 아직 Windows 통합 인증 프록시를 따르지 못합니다"))
+    } else if line.is_empty() {
+        (false, format!("프록시 {hostport}가 응답하지 않았습니다"))
+    } else {
+        (false, format!("프록시 {hostport}의 응답: {line} (이 주소를 막았을 수 있습니다)"))
+    }
+}
+
 /// 업데이트 서버(GitHub)까지 어디서 막히는지 단계별로 확인한다. 문서나 개인 정보는 보내지 않는다.
 pub fn net_checks() -> Vec<modupdf_engine::diag::CheckItem> {
     use modupdf_engine::diag::CheckItem;
@@ -95,38 +137,58 @@ pub fn net_checks() -> Vec<modupdf_engine::diag::CheckItem> {
             Vec::new()
         }
     };
-    let mut direct_ok = false;
     if !addrs.is_empty() {
         v.push(mk("GitHub 주소 찾기(DNS)", true, addrs.iter().map(|a| a.ip().to_string()).collect::<Vec<_>>().join(", ")));
+    }
+    let mut direct_ok = false;
+    let mut direct_detail = String::new();
+    if !addrs.is_empty() {
         let t0 = Instant::now();
         let mut last = String::new();
-        for a in addrs.iter().take(3) {
-            match TcpStream::connect_timeout(a, Duration::from_secs(5)) {
-                Ok(_) => { direct_ok = true; break; }
+        for a in addrs.iter().take(2) {
+            match TcpStream::connect_timeout(a, Duration::from_secs(4)) {
+                Ok(_) => {
+                    direct_ok = true;
+                    break;
+                }
                 Err(e) => last = format!("{a}: {e}"),
             }
         }
-        v.push(mk(
-            "GitHub 직접 연결(443)",
-            direct_ok,
-            if direct_ok { format!("연결됨 ({} ms)", t0.elapsed().as_millis()) } else { format!("실패 ({last}). 브라우저는 열리는데 여기만 실패하면 프록시를 거쳐야 하는 망입니다") },
-        ));
+        direct_detail = if direct_ok { format!("연결됨 ({} ms)", t0.elapsed().as_millis()) } else { format!("직접 연결이 막혀 있습니다 ({last})") };
     }
-    let (info, may_pac) = proxy_info();
-    let pac_problem = may_pac && !direct_ok;
-    v.push(mk("Windows 프록시 설정", !pac_problem, if pac_problem { format!("{info}. 이 앱은 자동 구성 스크립트(PAC)를 따르지 못하니, 직접 연결이 막힌 망에서는 업데이트 확인이 실패합니다") } else { info }));
+    // Windows가 알려 주는 프록시(PAC·자동 감지·고정)와 그 프록시를 거친 연결
+    let (reg_info, _may_pac) = proxy_info();
+    let plan = modupdf_engine::netproxy::proxy_for_url("https://github.com/");
+    let via = plan.proxy.as_deref().map(connect_via_proxy);
+    let via_ok = via.as_ref().map(|x| x.0).unwrap_or(false);
+    if !addrs.is_empty() {
+        // 직접 연결이 막혀 있어도 프록시로 연결되면 업데이트는 되므로 문제로 세지 않는다
+        let ok = direct_ok || via_ok;
+        let d = if direct_ok { direct_detail } else if via_ok { format!("{direct_detail}. 프록시를 거치면 연결되므로 업데이트에는 문제가 없습니다") } else { format!("{direct_detail}. 브라우저는 열리는데 여기만 막히면 프록시를 거쳐야 하는 망입니다") };
+        v.push(mk("GitHub 직접 연결(443)", ok, d));
+    }
+    let proxy_ok = plan.proxy.is_some() || !(reg_info.contains("PAC") || reg_info.contains("자동 감지")) || direct_ok;
+    v.push(mk("Windows 프록시 설정", proxy_ok, format!("{reg_info} · {}", plan.note)));
+    if let Some((ok, d)) = via {
+        v.push(mk("프록시를 거친 GitHub 연결", ok, d));
+    }
     v
 }
 
 pub async fn check(app: &AppHandle) -> Result<(UpdateInfo, Option<tauri_plugin_updater::Update>)> {
     let ep = endpoint()?;
-    let updater = app
+    // 회사망의 프록시(PAC·자동 감지)는 Windows에게 물어서 따른다. 알아낸 게 없으면 기존처럼 시스템 설정을 쓴다.
+    let ep_str = ep.to_string();
+    let plan = tauri::async_runtime::spawn_blocking(move || modupdf_engine::netproxy::proxy_for_url(&ep_str)).await.unwrap_or_default();
+    let mut builder = app
         .updater_builder()
         .endpoints(vec![ep])
         .map_err(|e| Error::internal(format!("업데이트 설정 오류: {e}")))?
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| Error::internal(format!("업데이트 설정 오류: {e}")))?;
+        .timeout(std::time::Duration::from_secs(15));
+    if let Some(px) = plan.proxy.as_deref().and_then(|p| p.parse::<tauri::Url>().ok()) {
+        builder = builder.proxy(px);
+    }
+    let updater = builder.build().map_err(|e| Error::internal(format!("업데이트 설정 오류: {e}")))?;
     let current = app.package_info().version.to_string();
     let t0 = std::time::Instant::now();
     let res = updater.check().await;

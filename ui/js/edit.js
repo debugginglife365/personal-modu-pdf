@@ -34,7 +34,7 @@ export async function addOverlay(d, p, ov, o = {}) {
 /* ---------- 포인터 ---------- */
 export function editDown(e) {
   const d = D(), box = e.target.closest('.pbox'); if (!d) return;
-  if (!box) { selectObj(null); return; }
+  if (!box) { selectObj(null); cancelPlace(); return; }
   const p = pageById(d, +box.dataset.page); if (!p) return;
   if (d.curId !== p.id) { setCur(d, p.id); hooks.syncCur(); }
   const cand = e.target.closest('.cand');
@@ -42,6 +42,7 @@ export function editDown(e) {
   const objEl = e.target.closest('.obj'), h = e.target.closest('.h');
   const [u0, v0] = toViewFrac(e, box);
   e.preventDefault(); $('#stage').focus({ preventScroll: true });
+  if (placing && !h) { const pl = placing; cancelPlace(); placeOverlay(d, p, u0, v0, pl.build); return; }
   const ov = objEl ? p.overlays.find(o => o.id === +objEl.dataset.obj) : null;
   if (ov && usable(ov.type)) {
     if (!h && S.mode === 'sign' && lastDown.id === ov.id && e.timeStamp - lastDown.t < 450 && ov.type === 'text') { lastDown = {}; dlgEditText({ docId: d.id, pageId: p.id, id: ov.id }); return; }
@@ -149,6 +150,26 @@ export function dlgEditText(sel) {
     init: () => $('#et').select(),
   });
 }
+
+/* ---------- 놓을 곳 고르기(배치 모드) ---------- */
+let placing = null;
+export const isPlacing = () => !!placing;
+function hintEl(text) {
+  let h = document.getElementById('placehint');
+  if (!text) { h?.remove(); return; }
+  if (!h) { h = document.createElement('div'); h.id = 'placehint'; h.setAttribute('role', 'status'); document.body.append(h); }
+  h.textContent = text;
+}
+/** 곧바로 가운데에 넣지 않고, 쪽에서 놓을 곳을 클릭하게 한다(Enter: 보이는 가운데, Esc: 취소) */
+export function armPlace(build, label) {
+  if (!D()) return;
+  placing = { build, label };
+  document.body.classList.add('placing');
+  hintEl(`${label}: 쪽에서 놓을 곳을 클릭하세요 · Enter 보이는 가운데 · Esc 취소`);
+}
+export function cancelPlace() { if (!placing) return; placing = null; document.body.classList.remove('placing'); hintEl(''); }
+/** Enter: 화면에 보이는 가운데에 넣는다 */
+export async function placeArmedHere() { const pl = placing; if (!pl) return; cancelPlace(); await placeVisible(pl.build); }
 
 /* ---------- 넣기 ---------- */
 /** (u,v)=보이는 쪽 안 위치(0~1) 가운데로 오브젝트를 만든다. spec: {kind, ...} -> Overlay */

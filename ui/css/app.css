@@ -217,10 +217,17 @@ body.fs #title,body.fs #tool,body.fs #side,body.fs #insp,body.fs #status{display
 }
 @media(max-width:1180px){
   #side{width:146px}#insp{width:236px;padding:11px}
-  .lbl{display:none}
   #tool{gap:2px;padding:0 7px}.vr{margin:0 3px}
+}
+/* 버튼 글자는 아주 좁을 때(최소 폭 근처)만 숨긴다. 1024px에서도 합치기·나누기·저장 글자가 들어간다. */
+@media(max-width:990px){
+  .lbl{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .diag{margin:0 0 6px;padding:8px 10px;background:var(--fill);border-radius:10px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:190px;overflow:auto;user-select:text}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line,#0001);font-size:13px}.chk b{flex:none;width:38px;font-size:12px}.chk.ok b{color:#16a34a}.chk.bad b{color:#d93025}.chk .n{font-weight:600}
+
+/* 놓을 곳 고르기: 쪽 위에서 십자 커서, 위쪽에 안내 */
+body.placing .pbox,body.placing .pbox *{cursor:crosshair!important}
+#placehint{position:fixed;left:50%;top:104px;transform:translateX(-50%);z-index:75;background:var(--raised);border:1px solid var(--blue);color:var(--text);border-radius:12px;box-shadow:var(--shadow);padding:8px 16px;font-weight:600;font-size:13px;pointer-events:none;white-space:nowrap}

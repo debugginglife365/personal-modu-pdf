@@ -19,7 +19,7 @@ fontdue = "0.9"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
-  "Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Memory",
+  "Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Memory", "Win32_Networking_WinHttp",
   "Foundation", "Media_Ocr", "Globalization", "Graphics_Imaging", "Storage_Streams", "Foundation_Collections",
 ] }
 

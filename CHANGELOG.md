@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.6 (2026-12-18)
+- Company proxy: before the update check the app asks Windows (WinHTTP) which proxy to use for GitHub, so
+  proxy auto-config scripts (PAC), proxy auto-detect and fixed proxies are followed like in the browser.
+  Proxies that require a Windows login (407) are still not supported and are reported as such.
+- Environment check: shows the proxy Windows resolved and tests `CONNECT github.com:443` through it
+  (200 ok / 407 needs login / other reply). A blocked direct connection no longer counts as a problem when the
+  proxy path works.
+- "Copy request text for the security team" (failure dialog and Settings): program name, install path,
+  helper path and version, ready to paste into an allow-list request for the document-security (DRM) product.
+- Personal-information finder: area codes in parentheses `(02) 123-4567`, 050 safe numbers, business
+  registration numbers (check digit verified), driver's licence numbers, passport numbers, 15-digit cards and
+  full-width digits. 050 numbers and cards are no longer reported as bank accounts.
+- Viewer: thumbnails can be dragged to reorder pages. Text, date, check, signature and stamp from the signing
+  panel are placed where you click (Enter = middle of what you see, Esc = cancel) instead of always in the middle.
+- Toolbar button labels stay visible down to ~990 px wide (they used to disappear below 1180 px).
+
 ## 0.1.5 (2026-12-18)
 - Compatibility read for document-security (DRM) files. When the file read directly is not a PDF, the app now
   reads it through the bundled official Python (embeddable, `python\python.exe`) and uses only the returned
