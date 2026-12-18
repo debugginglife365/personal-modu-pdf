@@ -161,6 +161,10 @@ fn searchable_pdf_from_words_and_text_export() {
     assert_eq!(hit.hits.len(), 2, "{hit:?}");
     let r = hit.hits[0].rects[0];
     assert!((r.x - 0.1).abs() < 0.03 && (r.y - 0.1).abs() < 0.04, "단어 위치 {r:?}");
+    // 화면의 글자 선택층: 다시 연 OCR 문서에서 단어와 위치가 나와야 한다
+    let pt = s.page_text(re.id, re.pages[0].id).unwrap();
+    eprintln!("PAGE_TEXT {pt:?}");
+    assert!(pt.has_text_layer && !pt.words.is_empty(), "{pt:?}");
     // 보이지 않는 글자: 렌더 결과에 글자 픽셀이 추가되지 않는다(원본 스캔과 같다)
     let before = render_gray(&s, d.id, d.pages[0].id, 1.0, false);
     let after = render_gray(&s, re.id, re.pages[0].id, 1.0, false);

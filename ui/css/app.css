@@ -92,8 +92,8 @@ kbd{font:11px/1 ui-monospace,monospace;border:1px solid var(--line);border-botto
 .textmode .tl span{user-select:text;-webkit-user-select:text}
 .tl span::selection{background:rgba(10,111,224,.35);color:transparent}
 .hand .tl,.hand .tl span{user-select:none}
-.ovl{position:absolute;inset:0;overflow:hidden}
-.obj{position:absolute;touch-action:none}
+.ovl{position:absolute;inset:0;overflow:hidden;pointer-events:none}   /* 글자 선택층(.tl)이 마우스를 받도록 투명하게 통과 */
+.obj{position:absolute;touch-action:none;pointer-events:auto}
 .editing .obj{cursor:move}
 .mask{background:#000}
 .mask.mosaic{background:repeating-conic-gradient(var(--mask-m1) 0 25%,var(--mask-m2) 0 50%) 0 0/14px 14px}

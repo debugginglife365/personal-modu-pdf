@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 (2026-12-18)
+- Fixed: dragging over text in the viewer did not select anything (so nothing could be copied), for every PDF
+  including OCR results. An invisible editing layer sat on top of the text layer and swallowed the mouse; it now
+  lets the mouse through while stamps, masks and signatures stay clickable.
+
 ## 0.1.7 (2026-12-18)
 - Merge and "images to PDF" windows: drop files straight onto the list to add them, no "Add files" click needed.
   The list shows a dashed outline and a blue line where the files will go; they are inserted at the drop

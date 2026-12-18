@@ -424,4 +424,15 @@ test('37 합치기·그림→PDF 창: 파일을 끌어다 놓으면 버튼 없�
   await page.keyboard.press('Escape');
 }));
 
+test('38 글자 선택: 선택 도구에서 글자를 끌면 선택되고 복사할 글자가 잡힌다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  await page.waitForSelector('.pbox.textmode .tl span'); await sleep(300);
+  const sp = page.locator('.pbox.textmode .tl span'); const n = await sp.count(); assert.ok(n >= 2, `단어 층 ${n}`);
+  const a = await sp.nth(0).boundingBox(), b = await sp.nth(Math.min(3, n - 1)).boundingBox();
+  await page.mouse.move(a.x + 1, a.y + a.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x + b.width - 1, b.y + b.height / 2, { steps: 8 }); await page.mouse.up(); await sleep(150);
+  const got = await page.evaluate(() => getSelection().toString());
+  assert.ok(got.trim().length > 0, '끌었는데 선택된 글자가 없다');
+}));
+
 module.exports = T;
