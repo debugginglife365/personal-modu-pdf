@@ -10,8 +10,8 @@ export const unavailableText = '업데이트 확인을 사용할 수 없음';
 
 /** 업데이트 확인. manual=설정의 버튼으로 눌렀을 때만 결과(오류 포함)를 보여 준다 */
 export async function checkUpdate(manual) {
-  const u = U(); if (u.checking) return null;
-  u.checking = true;
+  const u = U(); if (u.checking) return u.checking;   // 진행 중인 확인이 있으면 그 결과를 기다린다
+  const run = (async () => {
   try {
     const r = await inv('update_check');
     u.unavailable = false;
@@ -21,6 +21,9 @@ export async function checkUpdate(manual) {
     if (e.code === 'INVALID_ARG') u.unavailable = true;   // 저장소 미설정: 조용히 "사용할 수 없음"
     return manual ? { error: e.code === 'INVALID_ARG' ? unavailableText : errText(e) } : null;
   } finally { u.checking = false; }
+  })();
+  u.checking = run;
+  return run;
 }
 export async function initUpdates() {
   await listen('update-available', p => { const u = U(); if (u.state === 'none') { u.state = 'found'; u.version = p.version; u.notes = p.notes || ''; hooks.renderTitle(); toast(`새 버전 ${p.version}이 있습니다. 위쪽 "업데이트" 버튼을 누르세요`); } });

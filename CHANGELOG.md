@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (2026-12-18)
+- Fix: pressing "Check for updates" while the startup check was still running reported "up to date".
+  It now waits for the running check, and the update check has a 15 s timeout.
+- The result shows how long the check took.
+
 ## 0.1.1 (2026-12-18)
 - Fix: the window stayed blank for ~10 s after launch. Synchronous Tauri commands (OCR engine
   probe, pdfium/qpdf version probe, page operations) ran on the UI thread; they now run on a

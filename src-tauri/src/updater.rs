@@ -26,6 +26,7 @@ pub struct UpdateInfo {
     pub version: Option<String>,
     pub notes: Option<String>,
     pub date: Option<String>,
+    pub elapsed_ms: u64,
 }
 
 pub async fn check(app: &AppHandle) -> Result<(UpdateInfo, Option<tauri_plugin_updater::Update>)> {
@@ -34,15 +35,19 @@ pub async fn check(app: &AppHandle) -> Result<(UpdateInfo, Option<tauri_plugin_u
         .updater_builder()
         .endpoints(vec![ep])
         .map_err(|e| Error::internal(format!("업데이트 설정 오류: {e}")))?
+        .timeout(std::time::Duration::from_secs(15))
         .build()
         .map_err(|e| Error::internal(format!("업데이트 설정 오류: {e}")))?;
     let current = app.package_info().version.to_string();
-    match updater.check().await {
+    let t0 = std::time::Instant::now();
+    let res = updater.check().await;
+    let elapsed_ms = t0.elapsed().as_millis() as u64;
+    match res {
         Ok(Some(u)) => {
-            let info = UpdateInfo { available: true, current_version: current, version: Some(u.version.clone()), notes: u.body.clone(), date: u.date.map(|d| d.to_string()) };
+            let info = UpdateInfo { available: true, current_version: current, version: Some(u.version.clone()), notes: u.body.clone(), date: u.date.map(|d| d.to_string()), elapsed_ms };
             Ok((info, Some(u)))
         }
-        Ok(None) => Ok((UpdateInfo { available: false, current_version: current, version: None, notes: None, date: None }, None)),
+        Ok(None) => Ok((UpdateInfo { available: false, current_version: current, version: None, notes: None, date: None, elapsed_ms }, None)),
         Err(e) => Err(Error::new("NETWORK", format!("업데이트를 확인하지 못했습니다: {e}"))),
     }
 }
