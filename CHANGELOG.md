@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.3 (2026-12-18)
+- New app icon: a PDF page with a green shield (everything stays on this PC). Source: docs/design/icon.svg.
+
 ## 0.1.2 (2026-12-18)
 - Fix: pressing "Check for updates" while the startup check was still running reported "up to date".
   It now waits for the running check, and the update check has a 15 s timeout.
