@@ -31,13 +31,8 @@ pub fn run() {
                 }
             }
             if !launched.is_empty() {
-                *st.launch_paths.lock().unwrap() = launched.clone();
-                let h = app.handle().clone();
-                // 화면이 준비된 뒤 알림(화면은 take_launch_paths로도 받을 수 있다)
-                tauri::async_runtime::spawn(async move {
-                    std::thread::sleep(std::time::Duration::from_millis(1200));
-                    let _ = h.emit("open-paths", serde_json::json!({ "paths": launched }));
-                });
+                // 화면이 준비되면 take_launch_paths로 가져간다(이벤트로 또 보내면 같은 파일이 두 번 열린다)
+                *st.launch_paths.lock().unwrap() = launched;
             }
             // 개발용 자동 시험(디버그 빌드에서만): MODUPDF_E2E_JS 파일을 화면에 실행한다. 릴리스 빌드에는 이 코드가 없다.
             #[cfg(debug_assertions)]

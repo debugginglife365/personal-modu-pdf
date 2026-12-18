@@ -5,6 +5,8 @@
   probe, pdfium/qpdf version probe, page operations) ran on the UI thread; they now run on a
   worker pool, and the UI draws its first screen before waiting for settings.
 - Startup temp-file cleanup moved off the main thread.
+- Fix: a PDF opened from Explorer / command line opened in two tabs once startup became fast
+  (launch paths were delivered both by event and by `take_launch_paths`; only the latter remains).
 
 ## 0.1.0 (2026-12-18)
 - UI: ported the approved mockup (viewer with virtualized continuous scroll, page organize with
