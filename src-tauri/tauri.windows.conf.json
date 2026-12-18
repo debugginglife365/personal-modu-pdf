@@ -3,6 +3,7 @@
     "resources": {
       "../resources/pdfium/": "pdfium/",
       "../resources/qpdf/": "qpdf/",
+      "../resources/python/": "python/",
       "../resources/licenses/": "licenses/"
     }
   }

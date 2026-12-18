@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5 (2026-12-18)
+- Compatibility read for document-security (DRM) files. When the file read directly is not a PDF, the app now
+  reads it through the bundled official Python (embeddable, `python\python.exe`) and uses only the returned
+  bytes in memory. Some DRM products decrypt a file only for allowed programs; the old Python-based splitter
+  worked for that reason. Nothing is written by Python, and a warning says the file was opened this way.
+- The failure dialog names the DRM product it recognises (NASCA, Fasoo, MarkAny, Softcamp) and says why the
+  compatibility read did not help (python.exe missing, blocked, or also given encrypted data).
+- Environment check: new "compatibility read (python.exe)" items.
+- Installer is about 10 MB larger because of the bundled Python.
+
 ## 0.1.4 (2026-12-18)
 - Open failures now say why. A dialog shows the reason and a copyable diagnosis (file size, first bytes,
   `%PDF-` / `%%EOF` positions, engine error, repair steps) instead of a short toast. New codes:

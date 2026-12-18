@@ -360,3 +360,6 @@ type Settings = {
 - `self_check()` → `{name, ok, detail}[]`: 앱 실행 파일 위치, pdfium 불러오기·내장 샘플 PDF 열기·그리기, qpdf 위치·실행, 임시 폴더, 데이터 폴더 쓰기. 보안 프로그램 허용 목록 등록에 쓸 경로가 첫 항목이다.
 
 `self_check` 는 PDF 열기 점검 뒤에 이름이 `업데이트용 · `으로 시작하는 항목(GitHub DNS, 443 직접 연결, Windows 프록시 설정)을 덧붙인다. UI는 이 항목의 실패를 PDF 열기 경고와 따로 센다. `update_check`/`update_download` 의 NETWORK 오류 메시지는 원인 사슬(`A ← B ← C`)을 포함한다.
+
+호환 읽기(0.1.5): `open_documents` 는 직접 읽은 내용이 PDF가 아니면 `compat::read_via_python`(동봉 `python\python.exe` + `read_file.py`, 표준 출력으로 받은 바이트만 메모리에서 사용)으로 다시 읽는다. 성공하면 `warnings` 에 "호환 읽기" 안내가 붙고, 실패하면 `NOT_PDF` 의 `detail` 에 이유가 덧붙는다. 개발·시험용 환경 변수 `MODUPDF_PYTHON`/`MODUPDF_PYREAD`. `self_check` 에 "호환 읽기(python.exe)" 항목이 추가된다.
+

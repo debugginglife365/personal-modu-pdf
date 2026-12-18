@@ -89,11 +89,13 @@ impl Probe {
 
 /// PDF가 아닐 때 사용자에게 보여 줄 오류
 pub fn not_pdf_error(p: &Probe) -> Error {
-    Error::new(
-        "NOT_PDF",
-        "이 파일은 PDF 형식으로 읽을 수 없습니다. 파일 맨 앞에 PDF 표시가 없습니다. 문서 보안(DRM)으로 암호화된 파일이거나 PDF가 아닌 파일일 수 있습니다.",
-    )
-    .with_detail(p.describe())
+    let hay = format!("{} {}", p.head_text, p.strings.join(" ")).to_ascii_uppercase();
+    let known = ["NASCA", "FASOO", "MARKANY", "SOFTCAMP", "DRM"].iter().find(|k| hay.contains(**k)).copied();
+    let msg = match known {
+        Some(k) => format!("이 파일은 문서 보안({k} 등 DRM)으로 암호화돼 있습니다. 이 프로그램은 보안 프로그램의 허용 목록에 없어 복호화된 내용을 받지 못했습니다."),
+        None => "이 파일은 PDF 형식으로 읽을 수 없습니다. 파일 맨 앞에 PDF 표시가 없습니다. 문서 보안(DRM)으로 암호화된 파일이거나 PDF가 아닌 파일일 수 있습니다.".to_string(),
+    };
+    Error::new("NOT_PDF", msg).with_detail(p.describe())
 }
 
 /// 외부 프로그램 없이 앞뒤 쓰레기 데이터를 잘라 본다. 바꿀 것이 없으면 None.
@@ -184,6 +186,20 @@ pub fn self_check(data_dir: Option<&Path>) -> Vec<CheckItem> {
                 Ok(ver) => v.push(item("복구 도구(qpdf) 실행", true, ver)),
                 Err(e) => v.push(item("복구 도구(qpdf) 실행", false, format!("{e} — 보안 프로그램이 실행을 막았을 수 있습니다"))),
             }
+        }
+    }
+    // 호환 읽기(python.exe): 문서 보안(DRM)이 허용한 프로그램으로만 읽히는 파일을 위한 보조 수단
+    match crate::compat::find() {
+        None => v.push(item("호환 읽기(python.exe) 위치", false, "설치 폴더에서 찾지 못했습니다(DRM 파일을 읽는 보조 수단이라 없어도 일반 PDF는 열립니다)")),
+        Some((py, _)) => {
+            let f = std::env::temp_dir().join(format!("modupdf-compat-check-{}.txt", std::process::id()));
+            let r = std::fs::write(&f, b"ok").map_err(|e| e.to_string()).and_then(|_| crate::compat::read_via_python(&f));
+            let _ = std::fs::remove_file(&f);
+            v.push(match r {
+                Ok(b) if b == b"ok" => item("호환 읽기(python.exe) 실행", true, py.display().to_string()),
+                Ok(_) => item("호환 읽기(python.exe) 실행", false, format!("{} — 읽은 내용이 다릅니다", py.display())),
+                Err(e) => item("호환 읽기(python.exe) 실행", false, format!("{} — {e}", py.display())),
+            });
         }
     }
     // 임시 폴더 쓰기
