@@ -16,6 +16,14 @@ use tauri_plugin_dialog::DialogExt;
 
 type S<'a> = State<'a, AppState>;
 
+/// 겹칠 PDF 경로는 사용자가 대화상자로 고른 파일만 읽는다
+fn check_stamp(state: &S<'_>, opts: &mut SaveOptions) -> Result<()> {
+    if let Some(st) = opts.stamp.as_mut() {
+        st.path = lock(&state.allow)?.check_read(&st.path)?.display().to_string();
+    }
+    Ok(())
+}
+
 fn emit<T: Serialize + Clone>(app: &AppHandle, name: &str, payload: T) {
     let _ = app.emit(name, payload);
 }
@@ -416,7 +424,8 @@ pub async fn verify_saved(state: S<'_>, path: String, password: Option<String>) 
 #[tauri::command]
 pub async fn save_document(app: AppHandle, state: S<'_>, doc_id: u32, path: String, options: Option<SaveOptions>, page_ids: Option<Vec<u64>>) -> Result<SaveResult> {
     let p = lock(&state.allow)?.check_write(&path)?;
-    let opts = options.unwrap_or_default();
+    let mut opts = options.unwrap_or_default();
+    check_stamp(&state, &mut opts)?;
     let app2 = app.clone();
     let progress = move |done: usize, total: usize| emit(&app2, "job-progress", serde_json::json!({"job": "save", "done": done, "total": total, "label": ""}));
     let r = {
@@ -436,7 +445,8 @@ pub struct SplitPlanOut {
 
 #[tauri::command]
 pub async fn split_plan(state: S<'_>, doc_id: u32, spec: SplitSpec, options: Option<SaveOptions>) -> Result<SplitPlanOut> {
-    let opts = options.unwrap_or_default();
+    let mut opts = options.unwrap_or_default();
+    check_stamp(&state, &mut opts)?;
     Ok(SplitPlanOut { parts: lock(&state.session)?.split_plan(doc_id, &spec, &opts)? })
 }
 
@@ -448,7 +458,8 @@ pub struct SplitSaveOut {
 #[tauri::command]
 pub async fn split_save(app: AppHandle, state: S<'_>, doc_id: u32, spec: SplitSpec, dir: String, options: Option<SaveOptions>) -> Result<SplitSaveOut> {
     let d = lock(&state.allow)?.check_dir(&dir)?;
-    let opts = options.unwrap_or_default();
+    let mut opts = options.unwrap_or_default();
+    check_stamp(&state, &mut opts)?;
     let app2 = app.clone();
     let progress = move |done: usize, total: usize, label: &str| emit(&app2, "job-progress", serde_json::json!({"job": "split", "done": done, "total": total, "label": label}));
     let files = lock(&state.session)?.split_save(doc_id, &spec, &d, &opts, &progress)?;
@@ -711,4 +722,72 @@ pub fn debug_exit(app: AppHandle) -> Result<()> {
     }
     app.exit(0);
     Ok(())
+}
+
+// ---------------------------------------------------------------- 문서 관리·쪽 다루기 (0.2.0)
+
+#[tauri::command(async)]
+pub fn doc_info(state: S<'_>, doc_id: u32) -> Result<DocInfo> {
+    lock(&state.session)?.doc_info(doc_id)
+}
+
+#[tauri::command(async)]
+pub fn title_file_name(state: S<'_>, doc_id: u32) -> Result<Option<String>> {
+    lock(&state.session)?.title_file_name(doc_id)
+}
+
+#[tauri::command(async)]
+pub fn chapters(state: S<'_>, doc_id: u32, level: u32) -> Result<Vec<modupdf_engine::pagetools::Chapter>> {
+    lock(&state.session)?.chapters(doc_id, level)
+}
+
+#[tauri::command(async)]
+pub fn pages_split_regions(state: S<'_>, doc_id: u32, page_ids: Vec<u64>, cols: u8, rows: u8, rtl: bool) -> Result<InsertResult> {
+    let (doc, new_page_ids) = lock(&state.session)?.pages_split_regions(doc_id, &page_ids, cols, rows, rtl)?;
+    Ok(InsertResult { doc, new_page_ids, failed: vec![] })
+}
+
+#[tauri::command(async)]
+pub fn resize_document(state: S<'_>, doc_id: u32, page_ids: Option<Vec<u64>>, spec: modupdf_engine::pagetools::ResizeSpec, name: String) -> Result<DocState> {
+    lock(&state.session)?.resize_document(doc_id, page_ids.as_deref(), &spec, &name)
+}
+
+#[tauri::command(async)]
+pub fn image_scan(state: S<'_>, doc_id: u32, page_ids: Option<Vec<u64>>, min_side: Option<u32>) -> Result<modupdf_engine::pagetools::ImageScan> {
+    lock(&state.session)?.image_scan(doc_id, page_ids.as_deref(), min_side.unwrap_or(64))
+}
+
+#[tauri::command(async)]
+pub fn extract_images(state: S<'_>, doc_id: u32, page_ids: Option<Vec<u64>>, dir: String, min_side: Option<u32>, format: String) -> Result<modupdf_engine::pagetools::ImagesOut> {
+    let d = lock(&state.allow)?.check_dir(&dir)?;
+    let fmt = if format == "jpg" { modupdf_engine::render::Fmt::Jpg } else { modupdf_engine::render::Fmt::Png };
+    lock(&state.session)?.extract_images(doc_id, page_ids.as_deref(), &d, min_side.unwrap_or(64), fmt)
+}
+
+// ---------------------------------------------------------------- 비교·일괄 처리 (0.2.0)
+
+#[tauri::command(async)]
+pub fn compare_documents(state: S<'_>, a: u32, b: u32) -> Result<modupdf_engine::compare::CompareReport> {
+    lock(&state.session)?.compare_documents(a, b)
+}
+
+#[tauri::command(async)]
+pub fn compare_detail(state: S<'_>, a: u32, b: u32, page_a: Option<usize>, page_b: Option<usize>) -> Result<modupdf_engine::compare::CompareDetail> {
+    lock(&state.session)?.compare_detail(a, b, page_a, page_b)
+}
+
+#[tauri::command]
+pub async fn batch_run(app: AppHandle, state: S<'_>, paths: Vec<String>, dir: String, spec: modupdf_engine::batch::BatchSpec, passwords: Option<HashMap<String, String>>) -> Result<Vec<modupdf_engine::batch::BatchItem>> {
+    let out = lock(&state.allow)?.check_dir(&dir)?;
+    let mut spec = spec;
+    check_stamp(&state, &mut spec.options)?;
+    let mut checked = vec![];
+    for p in &paths {
+        checked.push(lock(&state.allow)?.check_read(p)?);
+    }
+    let pw: HashMap<String, String> = passwords.unwrap_or_default().into_iter().map(|(k, v)| (std::path::absolute(&k).map(|p| p.display().to_string()).unwrap_or(k), v)).collect();
+    let app2 = app.clone();
+    let progress = move |done: usize, total: usize, label: &str| emit(&app2, "job-progress", serde_json::json!({"job": "batch", "done": done, "total": total, "label": label}));
+    let r = lock(&state.session)?.batch_run(&checked, &spec, &out, &pw, &progress);
+    Ok(r)
 }

@@ -108,7 +108,7 @@ impl Session {
         let start = opts.page_numbers.as_ref().map(|n| n.start_at).unwrap_or(1);
 
         let (mut bytes, verify) = if safe {
-            let copts = ComposeOpts { flatten_forms: opts.flatten_forms, strip_annotations: false, watermark: opts.watermark.as_ref(), page_numbers: opts.page_numbers.as_ref() };
+            let copts = ComposeOpts { flatten_forms: opts.flatten_forms && !opts.strip_annotations, strip_annotations: opts.strip_annotations, watermark: opts.watermark.as_ref(), page_numbers: opts.page_numbers.as_ref() };
             let mut c = Composer::new(self)?;
             let mut imgs: Vec<ImgPage> = vec![];
             for (i, p) in pages.iter().enumerate() {
@@ -149,7 +149,7 @@ impl Session {
             };
             (out, verify)
         } else {
-            let copts = ComposeOpts { flatten_forms: opts.flatten_forms, strip_annotations: opts.strip_hidden, watermark: opts.watermark.as_ref(), page_numbers: opts.page_numbers.as_ref() };
+            let copts = ComposeOpts { flatten_forms: opts.flatten_forms && !opts.strip_annotations, strip_annotations: opts.strip_hidden || opts.strip_annotations, watermark: opts.watermark.as_ref(), page_numbers: opts.page_numbers.as_ref() };
             let mut c = Composer::new(self)?;
             for (i, p) in pages.iter().enumerate() {
                 if let Some(a) = &p.adjust {
@@ -169,15 +169,42 @@ impl Session {
         };
         let mode = if safe { "safe_image" } else { "normal" };
 
+        // 문서 정보(제목·작성자 등)는 숨은 요소 제거와 같이 쓰면 무시한다(정리가 우선)
+        if let Some(info) = &opts.info {
+            if !opts.strip_hidden {
+                match crate::docmgmt::append_info(bytes.clone(), info) {
+                    Ok(b) => bytes = b,
+                    Err(e) => warnings.push(format!("문서 정보를 넣지 못했습니다: {}", e.message)),
+                }
+            }
+        }
+        if let Some(st) = &opts.stamp {
+            if qpdf::available() {
+                let other = std::fs::read(&st.path).map_err(|e| Error::invalid(format!("겹칠 PDF를 읽을 수 없습니다: {e}")))?;
+                let o = qpdf::TempFile::new("stamp-other");
+                o.write(&other)?;
+                let page = st.page.max(1);
+                bytes = qpdf_pipe(&bytes, |i, out| qpdf::stamp(i, o.path(), out, page, st.under, st.first_only))?;
+            } else {
+                warnings.push("qpdf가 없어 다른 PDF를 겹치지 못했습니다".into());
+            }
+        }
+
         // 평면화·숨은 요소 제거 때는 qpdf를 한 번 거쳐 어디에서도 참조되지 않는 객체(예: 평면화된 양식 값)를 파일에서 없앤다
-        if (matches!(opts.compress, Compress::Named(CompressName::Lossless)) || opts.flatten_forms || opts.strip_hidden) && !safe {
+        if (matches!(opts.compress, Compress::Named(CompressName::Lossless)) || opts.flatten_forms || opts.strip_hidden || opts.strip_annotations || opts.info.is_some()) && !safe {
             if qpdf::available() {
                 bytes = qpdf_pipe(&bytes, |i, o| qpdf::optimize(i, o))?;
             } else {
                 warnings.push("qpdf가 없어 용량 최적화·미사용 객체 정리를 건너뛰었습니다".into());
             }
         }
-        if let Some(pw) = &opts.password {
+        if let Some(pm) = &opts.permissions {
+            let (user, owner) = opts.password.as_ref().map(|p| (p.user.clone(), p.owner.clone())).unwrap_or_default();
+            if owner.trim().is_empty() {
+                return Err(Error::invalid("권한을 제한하려면 권한 암호(소유자 암호)를 입력하세요"));
+            }
+            bytes = qpdf_pipe(&bytes, |i, o| qpdf::encrypt_perms(i, o, &user, &owner, pm.allow_print, pm.allow_copy, pm.allow_edit))?;
+        } else if let Some(pw) = &opts.password {
             if pw.user.is_empty() {
                 return Err(Error::invalid("열기 암호를 입력하세요"));
             }

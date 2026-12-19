@@ -131,6 +131,32 @@ pub fn encrypt(input: &Path, output: &Path, user: &str, owner: &str) -> Result<(
     check(code, &msg, "암호 설정")
 }
 
+/// 열기 암호(비어도 됨)·소유자 암호와 사용 권한으로 잠근다
+pub fn encrypt_perms(input: &Path, output: &Path, user: &str, owner: &str, allow_print: bool, allow_copy: bool, allow_edit: bool) -> Result<()> {
+    let mut c = cmd()?;
+    c.arg("--encrypt").arg(user).arg(owner).arg("256");
+    c.arg(if allow_print { "--print=full" } else { "--print=none" });
+    c.arg(if allow_copy { "--extract=y" } else { "--extract=n" });
+    c.arg(if allow_edit { "--modify=all" } else { "--modify=none" });
+    c.arg("--").arg(input).arg(output);
+    let (code, msg) = run(&mut c)?;
+    check(code, &msg, "권한 설정")
+}
+
+/// 다른 PDF의 한 쪽(page)을 모든 쪽(또는 첫 쪽) 위 또는 아래에 겹친다
+pub fn stamp(base: &Path, other: &Path, output: &Path, page: usize, under: bool, first_only: bool) -> Result<()> {
+    let mut c = cmd()?;
+    c.arg(base).arg(if under { "--underlay" } else { "--overlay" }).arg(other);
+    if first_only {
+        c.arg("--to=1").arg(format!("--from={page}"));
+    } else {
+        c.arg("--from=").arg(format!("--repeat={page}"));
+    }
+    c.arg("--").arg(output);
+    let (code, msg) = run(&mut c)?;
+    check(code, &msg, "PDF 겹치기")
+}
+
 /// base의 각 쪽 위에 layer의 같은 번호 쪽을 겹친다(보이는 쪽 방향 기준으로 맞춘다)
 pub fn overlay(base: &Path, layer: &Path, output: &Path) -> Result<()> {
     let mut c = cmd()?;

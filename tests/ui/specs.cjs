@@ -457,4 +457,120 @@ test('39 OCR 결과를 열린 문서에 바로 적용: 새 파일 없이 글자 
   // 단어 위치를 주지 않는 엔진(로컬 모델 등)은 문서 적용 버튼이 없다
 }));
 
+const openTool = async (page, name) => { await page.click('#tool [data-act=tools]'); await page.waitForSelector('.tc'); await page.click(`.tc[data-arg="${name}"]`); };
+const lastArgs = async (app, cmd) => (await calls(app, cmd)).at(-1)?.args;
+
+test('40 모든 도구에 0.2.0 도구들이 묶음별로 보인다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app); await page.click('#tool [data-act=tools]'); await page.waitForSelector('.tc');
+  const names = await page.locator('.tc b').allInnerTexts();
+  for (const n of ['용지 크기·배율 바꾸기', '한 쪽을 구역별로 나누기', '목차별 나누기', '다른 PDF 겹쳐 넣기', '포함된 이미지 꺼내기', '문서 정보 보기·편집', '인쇄·복사 제한', '주석 모두 지우기', '두 문서 비교', '여러 파일 일괄 처리']) assert.ok(names.includes(n), `${n} 없음`);
+  const cats = await page.locator('.tcat h4').allInnerTexts(); for (const k of ['쪽 다루기', '문서 관리', '비교·일괄']) assert.ok(cats.includes(k), `${k} 묶음 없음`);
+}));
+
+test('41 문서 정보: 읽은 값이 채워지고 적은 값만 새 파일에 넣고, 제목으로 이름을 짓는다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  await openTool(page, '문서 정보 보기·편집'); await page.waitForSelector('#it');
+  assert.strictEqual(await page.inputValue('#ia'), '홍길동'); assert.match(await page.locator('#iold').innerText(), /2026-12-01/);
+  await page.fill('#it', '계약서: 최종/본'); await page.fill('#ik', '계약, 2026'); await page.check('#itn');
+  await page.click('#db1'); await sleep(500);
+  const a = await lastArgs(app, 'save_document');
+  assert.strictEqual(a.options.info.title, '계약서: 최종/본'); assert.strictEqual(a.options.info.keywords, '계약, 2026'); assert.strictEqual(a.options.stripHidden, false, '문서 정보를 넣을 때는 숨은 요소 제거를 끈다');
+  assert.ok(/계약서_ 최종_본\.pdf$/.test(a.path), '파일 이름에 쓸 수 없는 글자는 바뀐다: ' + a.path);
+}));
+
+test('42 저장 창: 문서에 제목이 있으면 제목으로 이름 짓기 버튼이 나타난다', async c => run(c, { init: () => { window.__fake.titleName = '표준 계약서.pdf'; } }, async app => {
+  const { page } = app; await openDoc(app); await page.click('#tool [data-act=save]'); await page.waitForSelector('#nm');
+  await page.waitForSelector('#ntt', { state: 'visible' }); await page.click('#ntt'); assert.strictEqual(await page.inputValue('#nm'), '표준 계약서.pdf');
+}));
+
+test('43 인쇄·복사 제한: 권한 암호가 있어야 하고 모두 허용이면 막는다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  await openTool(page, '인쇄·복사 제한'); await page.waitForSelector('#po');
+  await page.check('#pc'); await page.check('#pe'); await page.click('#db1'); await sleep(200); assert.match(await toastText(page), /하나 이상 풀어/);
+  await page.uncheck('#pc'); await page.uncheck('#pe'); await page.click('#db1'); await sleep(200); assert.match(await toastText(page), /권한 암호를 입력/);
+  await page.fill('#po', 'abc123'); await page.fill('#po2', 'zzz'); await page.click('#db1'); await sleep(200); assert.match(await toastText(page), /두 칸이 다릅니다/);
+  assert.strictEqual(await cnt(app, 'save_document'), 0);
+  await page.fill('#po2', 'abc123'); await page.click('#db1'); await sleep(500);
+  const a = await lastArgs(app, 'save_document');
+  assert.deepStrictEqual(a.options.permissions, { allowPrint: true, allowCopy: false, allowEdit: false });
+  assert.deepStrictEqual(a.options.password, { user: '', owner: 'abc123' });
+}));
+
+test('44 주석 모두 지우기: 주석 수를 알려 주고 stripAnnotations로 새 파일을 만든다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  await openTool(page, '주석 모두 지우기'); await page.waitForSelector('#modal .dlg'); assert.match(await page.locator('#modal').innerText(), /주석 1개/);
+  await page.click('#db1'); await sleep(500);
+  const a = await lastArgs(app, 'save_document'); assert.strictEqual(a.options.stripAnnotations, true); assert.strictEqual(a.options.stripHidden, false); assert.match(a.path, /_주석없음\.pdf$/);
+}));
+
+test('45 용지 바꾸기: 새 탭에 새 문서를 만들고 원본은 그대로, 비율은 범위를 지킨다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app); const before = await page.locator('.tab').count();
+  await openTool(page, '용지 크기·배율 바꾸기'); await page.waitForSelector('#rp');
+  await page.selectOption('#rp', 'scale'); await page.fill('#rs', '5'); await page.click('#db1'); await sleep(200); assert.match(await toastText(page), /10~400/); assert.strictEqual(await cnt(app, 'resize_document'), 0);
+  await page.selectOption('#rp', 'letter'); await page.selectOption('#scope', 'cur'); await page.click('#db1'); await sleep(600);
+  const a = await lastArgs(app, 'resize_document'); assert.strictEqual(a.spec.paper, 'letter'); assert.strictEqual(a.pageIds.length, 1);
+  assert.strictEqual(await page.locator('.tab').count(), before + 1);
+}));
+
+test('46 구역 나누기: 좌우 2칸이면 쪽이 둘로 늘고 되돌릴 수 있다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  await openTool(page, '한 쪽을 구역별로 나누기'); await page.waitForSelector('#rg');
+  assert.strictEqual(await page.locator('#rv i').count(), 1, '좌우 2칸이면 세로 점선 하나');
+  await page.selectOption('#rg', '2x2'); assert.strictEqual(await page.locator('#rv i').count(), 2);
+  await page.selectOption('#rg', '2x1'); await page.check('#rl'); await page.selectOption('#scope', 'cur'); await page.click('#db1'); await sleep(500);
+  const a = await lastArgs(app, 'pages_split_regions'); assert.deepStrictEqual([a.cols, a.rows, a.rtl, a.pageIds.length], [2, 1, true, 1]);
+  assert.strictEqual(await page.evaluate(() => window.__modupdf.S.docs[0].st.pages.length), 4, '3쪽 중 1쪽이 둘이 돼 4쪽');
+  assert.match(await toastText(page), /1쪽을 2쪽으로 나눴습니다/);
+}));
+
+test('47 목차별 나누기: 나누기 창에서 목차 방식을 고르면 chapters 규격으로 미리보기를 계산한다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  await openTool(page, '목차별 나누기'); await page.waitForSelector('#pv .out'); await sleep(400);
+  assert.strictEqual(await page.locator('[name=sm][value=chap]').isChecked(), true);
+  const a = await lastArgs(app, 'split_plan'); assert.deepStrictEqual(a.spec, { kind: 'chapters', level: 1 });
+  await page.selectOption('#cl', '2'); await sleep(500); assert.strictEqual((await lastArgs(app, 'split_plan')).spec.level, 2);
+  assert.strictEqual(await page.locator('#pv .out').count(), 2);
+}));
+
+test('48 이미지 꺼내기: 개수를 보여 주고 폴더에 저장하며, 그림이 없으면 막는다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  await openTool(page, '포함된 이미지 꺼내기'); await page.waitForSelector('#isum b'); assert.match(await page.locator('#isum').innerText(), /그림 3개.*2개/);
+  await page.check('[name=if][value=jpg]'); await page.selectOption('#ms', '200'); await sleep(400); await page.click('#db1'); await sleep(600);
+  const a = await lastArgs(app, 'extract_images'); assert.deepStrictEqual([a.format, a.minSide, a.dir], ['jpg', 200, '/out']); assert.match(await toastText(page), /그림 2개를 저장/);
+  await page.evaluate(() => { window.__fake.noImages = true; }); await openTool(page, '포함된 이미지 꺼내기'); await sleep(500);
+  assert.strictEqual(await page.locator('#db1').isDisabled(), true); assert.match(await page.locator('#isum').innerText(), /꺼낼 그림이 없습니다/);
+}));
+
+test('49 PDF 겹치기: 파일을 골라야 하고 위·아래, 첫 쪽만 옵션이 저장 옵션에 담긴다', async c => run(c, { init: () => { window.__fake.pickOpen = ['/t/양식지.pdf']; } }, async app => {
+  const { page } = app; await page.evaluate(() => { window.__fake.pickOpen = ['/t/계약서.pdf']; }); await openDoc(app);
+  await openTool(page, '다른 PDF 겹쳐 넣기'); await page.waitForSelector('#sf'); await page.click('#db1'); await sleep(200); assert.match(await toastText(page), /먼저 골라/);
+  await page.evaluate(() => { window.__fake.pickOpen = ['/t/양식지.pdf']; }); await page.click('#sf'); await sleep(200); assert.match(await page.locator('#sn').innerText(), /양식지\.pdf/);
+  await page.fill('#sp', '2'); await page.check('[name=sw][value=under]'); await page.check('[name=sr][value=first]'); await page.click('#db1'); await sleep(500);
+  const a = await lastArgs(app, 'save_document'); assert.deepStrictEqual(a.options.stamp, { path: '/t/양식지.pdf', page: 2, under: true, firstOnly: true });
+}));
+
+test('50 두 문서 비교: B를 고르고 비교하면 바뀐 쪽 목록과 글자·그림 차이가 보인다', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app); await openDoc(app, '/t/다른문서.pdf'); await page.click('.tab >> nth=0'); await sleep(200);
+  await openTool(page, '두 문서 비교'); await page.waitForSelector('#cb'); assert.strictEqual(await page.locator('#cb option').count(), 1, 'A를 뺀 열린 문서만');
+  await page.click('#db1'); await page.waitForSelector('#csum'); assert.match(await page.locator('#csum').innerText(), /바뀐 쪽 1, 추가된 쪽 1/);
+  assert.strictEqual(await page.locator('#crow .crow').count(), 3);
+  let f = await lastArgs(app, 'compare_detail'); assert.deepStrictEqual([f.pageA, f.pageB], [null, 2], '처음 바뀐 쪽(추가된 쪽)을 바로 보여 준다'); await page.click('#crow [data-ci="2"]'); await page.waitForSelector('#cdet .dtext .d-del'); assert.match(await page.locator('#cdet .dtext .d-del').innerText(), /100만원/); assert.match(await page.locator('#cdet .dtext .d-ins').innerText(), /200만원/);
+  assert.strictEqual(await page.locator('#cdet img').count(), 1);
+  const a = await lastArgs(app, 'compare_detail'); assert.deepStrictEqual([a.pageA, a.pageB], [2, 3]);
+}));
+
+test('51 일괄 처리: 파일을 넣고 작업을 고르면 batch_run으로 보내고 실패한 파일은 이유와 함께 알린다', async c => run(c, { init: () => { window.__fake.pickOpen = ['/t/a.pdf', '/t/b.pdf', '/t/bad.pdf']; } }, async app => {
+  const { page } = app;
+  await openTool(page, '여러 파일 일괄 처리'); await page.waitForSelector('#ml'); assert.strictEqual(await page.locator('#db1').isDisabled(), true);
+  await page.click('#madd'); await sleep(300); assert.strictEqual(await page.locator('#ml [data-mi]').count(), 3);
+  assert.strictEqual(await page.locator('#db1').isDisabled(), true, '작업을 하나도 안 골랐으면 시작할 수 없다');
+  await page.check('#bw'); await page.fill('#bwt', '사본'); await page.check('#bco'); await page.selectOption('#bc', 'mid'); await page.selectOption('#br', '90'); await page.fill('#bs', '_처리'); await page.check('#bt');
+  assert.strictEqual(await page.locator('#db1').isDisabled(), false); await page.click('#db1'); await page.waitForSelector('text=일괄 처리 완료');
+  const a = await lastArgs(app, 'batch_run'); assert.strictEqual(a.paths.length, 3); assert.strictEqual(a.dir, '/out');
+  assert.strictEqual(a.spec.options.watermark.text, '사본'); assert.deepStrictEqual(a.spec.options.compress, { imageDpi: 150, jpegQuality: 75 });
+  assert.deepStrictEqual([a.spec.suffix, a.spec.rotate, a.spec.nameFromTitle], ['_처리', 90, true]);
+  const t = await page.locator('#modal').innerText(); assert.match(t, /2개 완료/); assert.match(t, /1개 실패/); assert.match(t, /PDF 형식으로 읽을 수 없습니다/);
+  // 파일을 끌어다 놓아도 바로 들어간다는 건 37번이 확인한다. 열기 암호는 값이 있어야 시작
+}));
+
 module.exports = T;

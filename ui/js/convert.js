@@ -34,7 +34,7 @@ export const listDrop = {
   },
 };
 
-function listDlg(opt) {
+export function listDlg(opt) {
   const items = opt.items.slice();
   const update = () => {
     $('#ml').innerHTML = items.map((it, i) => `<div class="out" data-mi="${i}" tabindex="0" style="cursor:grab;touch-action:none"><span class="sub">${num(i + 1)}</span>${it.mini}<span class="nm"><b>${esc(it.name)}</b><br><span class="sub">${it.sub}</span></span><span class="mini"><button class="ghost" data-up="${i}" aria-label="위로">${ic('up')}</button><button class="ghost" data-dn="${i}" aria-label="아래로">${ic('down')}</button><button class="ghost" data-rm="${i}" aria-label="빼기">${ic('x')}</button></span></div>`).join('') || '<p class="note">파일을 여기로 끌어다 놓거나 "파일 추가"를 눌러 주세요.</p>';
@@ -148,6 +148,7 @@ export function dlgSplit(preset) {
     if (m === 'every') return { kind: 'every_n', n: clamp(+$('#ev').value || 1, 1, n) };
     if (m === 'each') return { kind: 'single' };
     if (m === 'size') return { kind: 'max_size', maxBytes: Math.round(Math.max(.1, +$('#mb').value || 2) * 1048576) };
+    if (m === 'chap') return { kind: 'chapters', level: +$('#cl').value || 1 };
     return null;
   };
   const refresh = debounce(async () => {
@@ -164,8 +165,8 @@ export function dlgSplit(preset) {
   }, 180);
   openDlg({
     title: '파일 나누기',
-    body: `<div class="two"><div>${radios('sm', [['range', '범위로 나누기', '범위마다 파일 하나'], ['every', 'N쪽마다', ''], ['each', '낱장으로', `${num(n)}개 파일`], ['size', '파일 크기별', '메일 첨부 용량에 맞춤'], ['sel', '선택한 쪽만 저장', sel.length ? `${num(sel.length)}쪽 선택됨` : '선택한 쪽 없음']], preset || 'range')}
-    <div class="field"><label for="rg">범위</label><input type="text" id="rg" value="1-${Math.ceil(n / 2)}, ${Math.ceil(n / 2) + 1}-${n}"></div><div class="field"><label for="ev">N쪽마다</label><input type="number" id="ev" value="2" min="1" max="${n}" style="width:80px"></div><div class="field"><label for="mb">크기(MB)</label><input type="number" id="mb" value="2" min="0.1" step="0.5" style="width:80px"></div></div>
+    body: `<div class="two"><div>${radios('sm', [['range', '범위로 나누기', '범위마다 파일 하나'], ['every', 'N쪽마다', ''], ['each', '낱장으로', `${num(n)}개 파일`], ['size', '파일 크기별', '메일 첨부 용량에 맞춤'], ['chap', '목차(북마크)별', '장·절마다 파일 하나'], ['sel', '선택한 쪽만 저장', sel.length ? `${num(sel.length)}쪽 선택됨` : '선택한 쪽 없음']], preset || 'range')}
+    <div class="field"><label for="rg">범위</label><input type="text" id="rg" value="1-${Math.ceil(n / 2)}, ${Math.ceil(n / 2) + 1}-${n}"></div><div class="field"><label for="ev">N쪽마다</label><input type="number" id="ev" value="2" min="1" max="${n}" style="width:80px"></div><div class="field"><label for="mb">크기(MB)</label><input type="number" id="mb" value="2" min="0.1" step="0.5" style="width:80px"></div><div class="field"><label for="cl">목차 단계</label><select id="cl"><option value="1">1단계 (장)</option><option value="2">2단계까지 (절)</option><option value="3">3단계까지</option></select></div></div>
     <div><div class="sub" style="margin-bottom:4px">결과 미리보기 · 저장할 폴더는 다음 화면에서 고릅니다</div><div class="preview" id="pv"></div></div></div>`,
     buttons: [{ t: '취소' }, { t: '만들기', c: 'pri', f: async () => {
       if (!spec) return;
@@ -175,7 +176,7 @@ export function dlgSplit(preset) {
       closeDlg(); splitRun(d, spec, dir);
     } }],
     init: () => {
-      $('#modal .c').oninput = e => { if (e.target.id === 'rg') $('[name=sm][value=range]').checked = true; if (e.target.id === 'ev') $('[name=sm][value=every]').checked = true; if (e.target.id === 'mb') $('[name=sm][value=size]').checked = true; refresh(); };
+      $('#modal .c').oninput = e => { if (e.target.id === 'rg') $('[name=sm][value=range]').checked = true; if (e.target.id === 'ev') $('[name=sm][value=every]').checked = true; if (e.target.id === 'cl') $('[name=sm][value=chap]').checked = true; if (e.target.id === 'mb') $('[name=sm][value=size]').checked = true; refresh(); };
       $('#modal .c').onchange = refresh; refresh();
     },
   });

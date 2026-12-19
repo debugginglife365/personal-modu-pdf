@@ -49,7 +49,7 @@ pub struct Session {
     next_source: u32,
     next_doc: u32,
     next_image: u32,
-    next_id: u64,
+    pub(crate) next_id: u64,
     pub thumbs: crate::render::ThumbCache,
     pub ocr_plans: HashMap<String, crate::ocr::StoredPlan>,
     pub ocr_results: HashMap<String, crate::ocr::OcrResult>,
@@ -408,7 +408,7 @@ impl Session {
         }
     }
 
-    fn check_ids(pages: &[Page], ids: &[u64]) -> Result<()> {
+    pub(crate) fn check_ids(pages: &[Page], ids: &[u64]) -> Result<()> {
         for i in ids {
             if !pages.iter().any(|p| p.id == *i) {
                 return Err(Error::no_page(*i));

@@ -69,14 +69,18 @@ export function dlgSave(d = D(), after) {
   };
   openDlg({
     title: '새 파일로 저장',
-    body: `<div class="two"><div><div class="field"><label for="nm">파일 이름</label><input type="text" id="nm" autofocus value="${esc(stem(d.st.name))}_편집.pdf"></div>
+    body: `<div class="two"><div><div class="field"><label for="nm">파일 이름</label><input type="text" id="nm" autofocus value="${esc(stem(d.st.name))}_편집.pdf"><button class="ghost" id="ntt" style="display:none;flex:none">제목으로</button></div>
     <label class="opt"><input type="checkbox" id="meta" checked><span><b>숨은 요소 제거</b><br><span class="sub">작성자, 첨부파일, 주석</span></span></label><p class="sub">저장 위치는 다음 화면에서 고릅니다. 원본 파일은 바꾸지 않습니다.</p>${signs ? `<p class="note">${CARRY}</p>` : ''}
     ${pend.length ? `<p class="note">저장할 때 함께 넣습니다: ${pend.join(', ')}</p>` : ''}</div>
     <div>${masks ? `<div class="note warn" id="rasterNote"><b>문서 전체를 이미지화합니다</b><br>가림 ${num(masks)}곳이 있어 모든 쪽을 그림으로 다시 만듭니다. 가린 글자는 완전히 없어지고, 저장한 파일에서는 글자 검색·복사가 되지 않으며 용량이 늘 수 있습니다.</div>` : ''}
     ${pending ? `<p class="note warn" id="pendnote">찾은 개인정보 ${num(pending)}곳을 아직 가리지 않았습니다. "가리고 저장"을 누르면 가린 뒤 저장합니다.</p>` : ''}
     <div class="preview" style="height:${masks ? 220 : 300}px;margin-top:8px"><div class="sub">결과 미리보기 · ${num(v.length)}쪽${signs ? ` · 서명·도장·글자 ${num(signs)}개` : ''}</div><div class="row" style="margin-top:6px">${v.map(p => `<div style="flex:none">${thumbHTML(d, p, 66, 94)}</div>`).join('')}</div></div></div></div>`,
     buttons: [{ t: '취소' }, ...(pending ? [{ t: '가리지 않고 저장', f: () => run(false) }, { t: '가리고 저장 (이미지화)', c: 'pri', f: () => run(true) }] : [{ t: masks ? '이미지화해서 저장' : '저장', c: 'pri', f: () => run(false) }])],
-    init: () => lazyThumbs($('#modal'), $('#modal .preview')),
+    init: () => {
+      lazyThumbs($('#modal'), $('#modal .preview'));
+      // 문서에 제목이 적혀 있으면 그 제목으로 이름을 지을 수 있게 한다
+      inv('title_file_name', { docId: d.id }).then(n => { const b = $('#ntt'); if (n && b) { b.style.display = ''; b.dataset.tip = n; b.onclick = () => { $('#nm').value = n; $('#nm').focus(); }; } }).catch(() => {});
+    },
   });
 }
 /** 선택한 쪽만 새 파일로(쪽 추출) */

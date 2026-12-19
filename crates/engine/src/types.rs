@@ -463,6 +463,18 @@ pub struct SaveOptions {
     pub compress: Compress,
     #[serde(default)]
     pub password: Option<Passwords>,
+    /// 저장할 문서 정보(제목·작성자 등). 비우면 원본의 정보를 옮기지 않는다(기본).
+    #[serde(default)]
+    pub info: Option<DocInfo>,
+    /// 모든 주석(메모·형광펜·링크 포함)을 지운다
+    #[serde(default)]
+    pub strip_annotations: bool,
+    /// 인쇄·복사·편집 권한 제한(권한 암호 필요)
+    #[serde(default)]
+    pub permissions: Option<Permissions>,
+    /// 다른 PDF를 각 쪽 위·아래에 겹친다
+    #[serde(default)]
+    pub stamp: Option<PdfStamp>,
 }
 fn auto_mode() -> SaveMode {
     SaveMode::Auto
@@ -489,8 +501,62 @@ impl Default for SaveOptions {
             page_numbers: None,
             compress: Compress::Named(CompressName::None),
             password: None,
+            info: None,
+            strip_annotations: false,
+            permissions: None,
+            stamp: None,
         }
     }
+}
+
+/// 문서 정보(PDF Info 사전). 날짜는 PDF 형식(D:YYYYMMDDHHmmSS) 그대로 다룬다.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocInfo {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub subject: String,
+    #[serde(default)]
+    pub keywords: String,
+    #[serde(default)]
+    pub creator: String,
+    #[serde(default)]
+    pub producer: String,
+    #[serde(default)]
+    pub creation_date: String,
+    #[serde(default)]
+    pub mod_date: String,
+}
+
+/// 소유자 암호로 잠그는 사용 권한. 열기 암호가 비어 있으면 누구나 열 수 있고, 아래 권한만 제한된다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Permissions {
+    pub allow_print: bool,
+    pub allow_copy: bool,
+    pub allow_edit: bool,
+}
+
+/// 다른 PDF의 한 쪽을 저장하는 모든 쪽(또는 첫 쪽) 위·아래에 겹친다
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfStamp {
+    pub path: String,
+    /// 겹칠 쪽(1부터)
+    #[serde(default = "one_page")]
+    pub page: usize,
+    /// true면 본문 아래(배경), false면 본문 위
+    #[serde(default)]
+    pub under: bool,
+    /// true면 첫 쪽에만
+    #[serde(default)]
+    pub first_only: bool,
+}
+fn one_page() -> usize {
+    1
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -512,6 +578,8 @@ pub enum SplitSpec {
     EveryN { n: usize },
     Single,
     MaxSize { max_bytes: u64 },
+    /// 북마크(목차) 단계 level 이하 항목마다 한 파일
+    Chapters { level: u32 },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

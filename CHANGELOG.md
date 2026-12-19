@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0 (2026-12-19)
+- OCR "Apply to this document": the recognized text is laid invisibly over the original pages, so text can be
+  selected, copied and searched right away without exporting a new file (Windows OCR only, undoable, saved into
+  the file when you save; pages that already have text are skipped; masked pages get no text layer).
+- Pages: change paper size or scale (A3/A4/A5/B5/Letter/Legal or a percentage, content fitted and centered, new tab),
+  split one page into regions (left/right, top/bottom, 2x2, 3x1..., right-to-left books, undoable), split by
+  bookmarks/chapters (new mode in the split window), overlay or underlay another PDF page on every page or the first
+  page, extract the images embedded in a document (PNG/JPG, identical images saved once, tiny ones skipped).
+- Document management: view and edit document info (title, author, subject, keywords, creator), name the file after
+  its title (also a "title" button in the save window), restrict printing/copying/editing with an owner password
+  (AES-256, optional open password), remove all annotations. Saving no longer carries author/title over unless you
+  put them in.
+- Compare two documents: pages are aligned (inserted and removed pages are detected), changed pages list the added
+  and removed words, and a picture marks what differs (red = only in A, green = only in B). Scans are compared by picture.
+- Batch: apply watermark, page numbers, compression, hidden-element removal, annotation removal, form flattening,
+  rotation, open password or permission limits to many files at once; results go to a folder as new files, names can
+  follow the document title, and a failing file never stops the rest.
+
 ## 0.1.8 (2026-12-18)
 - Fixed: dragging over text in the viewer did not select anything (so nothing could be copied), for every PDF
   including OCR results. An invisible editing layer sat on top of the text layer and swallowed the mouse; it now

@@ -366,3 +366,18 @@ type Settings = {
 
 0.1.6: `app_info` 에 `exe`(실행 파일 경로), `python`(호환 읽기 python.exe 경로)가 추가됐다. `self_check` 의 "업데이트용" 항목에 Windows가 알려 준 프록시와 `CONNECT github.com:443` 결과가 들어간다. 업데이트 확인·내려받기는 `netproxy::proxy_for_url`(WinHTTP: PAC·자동 감지·고정)로 얻은 프록시를 쓴다.
 
+## 17. 0.2.0 추가 명령 (쪽 다루기·문서 관리·비교·일괄)
+| 명령 | 인자 | 반환·설명 |
+|---|---|---|
+| `doc_info` | `docId` | `DocInfo{title,author,subject,keywords,creator,producer,creationDate,modDate}` 첫 원본의 문서 정보 |
+| `title_file_name` | `docId` | `string?` 제목으로 만든 파일 이름(없으면 null) |
+| `chapters` | `docId, level` | `Chapter[]{title,level,start}` 북마크를 화면에 보이는 쪽 위치로 |
+| `pages_split_regions` | `docId, pageIds, cols, rows, rtl` | `{doc,newPageIds}` 쪽마다 cols x rows 구역으로 나눠 자르기 창만 달리한 쪽으로 대체(되돌리기 가능) |
+| `resize_document` | `docId, pageIds?, spec{paper: a3\|a4\|a5\|b5\|letter\|legal\|scale, scalePct}, name` | `DocState` 새 문서(비율을 지켜 가운데 맞춤, 링크·주석은 가져가지 않음) |
+| `image_scan` | `docId, pageIds?, minSide?` | `{count,unique,pagesWithImages}` |
+| `extract_images` | `docId, pageIds?, dir, minSide?, format: png\|jpg` | `{files,duplicates,small}` 같은 그림은 한 번만 |
+| `compare_documents` | `a, b` | `CompareReport{pagesA,pagesB,rows[{a,b,status,added,removed,pixel}],changed,same,addedPages,removedPages}` |
+| `compare_detail` | `a, b, pageA?, pageB?` | `{textA,textB: {t,op: eq\|del\|ins}[], hasTextA, hasTextB, image(data URL), pixel}` |
+| `batch_run` | `paths, dir, spec{options: SaveOptions, suffix, rotate?, nameFromTitle}, passwords?` | `BatchItem[]{path,output,ok,error,bytesIn,bytesOut,pages,warnings}` 파일마다 새 파일로 저장, 실패해도 계속. 진행은 `job-progress{job:"batch"}` |
+
+`SaveOptions` 추가 필드: `info`(문서 정보; `stripHidden`과 함께 주면 무시), `stripAnnotations`, `permissions{allowPrint,allowCopy,allowEdit}`(권한 암호=`password.owner` 필요, `password.user`는 비워도 됨), `stamp{path,page,under,firstOnly}`(겹칠 PDF는 대화상자로 고른 파일만). `SplitSpec` 추가: `{kind:"chapters", level}`.

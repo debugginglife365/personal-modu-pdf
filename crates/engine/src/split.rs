@@ -91,6 +91,22 @@ impl Session {
                     parts.push(SplitPart { name: format!("{base}_{label}.pdf"), page_ids: ch.to_vec() });
                 }
             }
+            SplitSpec::Chapters { level } => {
+                let ch = self.chapters(doc, (*level).clamp(1, 6))?;
+                if ch.is_empty() {
+                    return Err(Error::invalid("이 문서에는 나눌 수 있는 목차(북마크)가 없습니다"));
+                }
+                let mut starts: Vec<(usize, String)> = ch.iter().map(|c| (c.start, c.title.clone())).collect();
+                if starts[0].0 > 1 {
+                    starts.insert(0, (1, "앞부분".to_string()));
+                }
+                let w = starts.len().to_string().len().max(2);
+                for (i, (a, title)) in starts.iter().enumerate() {
+                    let b = starts.get(i + 1).map(|x| x.0 - 1).unwrap_or(n);
+                    let t: String = sanitize_name(title).chars().take(40).collect();
+                    parts.push(SplitPart { name: format!("{base}_{:0w$}_{t}.pdf", i + 1), page_ids: ids[a - 1..b].to_vec() });
+                }
+            }
             SplitSpec::Single => {
                 for (i, id) in ids.iter().enumerate() {
                     parts.push(SplitPart { name: format!("{base}_{:0width$}.pdf", i + 1), page_ids: vec![*id] });
