@@ -364,6 +364,8 @@ type Settings = {
 
 호환 읽기(0.1.5~0.2.0)는 0.2.1에서 뺐다(동봉 python.exe 삭제).
 
+호환 열기(0.2.6): `open_documents` 에서 PDF 엔진이 `CORRUPT` 로 못 열고 앞뒤 쓰레기 제거·qpdf 복구도 실패하면, 마지막으로 `pyfix::rewrite`(동봉 `python\python.exe -I pdf_rewrite.py <임시 입력> <임시 출력>`, 암호는 표준 입력)로 pypdf가 다시 쓴 PDF를 연다. 성공하면 `warnings` 에 "호환 열기(pypdf)" 안내가 붙고, 다시 쓴 문서는 암호가 풀린 상태로 다룬다. 실패하면 `CORRUPT` 의 `detail` 에 단계별 이유가 덧붙는다. 원본 경로는 Python에 넘기지 않는다(문서 보안(DRM) 복호화 용도가 아님). 개발·시험용 환경 변수 `MODUPDF_PYTHON`/`MODUPDF_PYREWRITE`. `self_check` 에 "호환 열기(pypdf)" 항목이 추가된다.
+
 0.1.6: `app_info` 에 `exe`(실행 파일 경로)가 추가됐다. `self_check` 의 "업데이트용" 항목에 Windows가 알려 준 프록시와 `CONNECT github.com:443` 결과가 들어간다. 업데이트 확인·내려받기는 `netproxy::proxy_for_url`(WinHTTP: PAC·자동 감지·고정)로 얻은 프록시를 쓴다.
 
 ## 17. 0.2.0 추가 명령 (쪽 다루기·문서 관리·비교·일괄)

@@ -92,7 +92,7 @@ pub fn not_pdf_error(p: &Probe) -> Error {
     let hay = format!("{} {}", p.head_text, p.strings.join(" ")).to_ascii_uppercase();
     let known = ["NASCA", "FASOO", "MARKANY", "SOFTCAMP", "DRM"].iter().find(|k| hay.contains(**k)).copied();
     let msg = match known {
-        Some(k) => format!("이 파일은 문서 보안({k} 등 DRM)으로 암호화돼 있습니다. 이 프로그램은 보안 프로그램의 허용 목록에 없어 복호화된 내용을 받지 못했습니다."),
+        Some(k) => format!("이 파일은 문서 보안({k} 등 DRM)으로 암호화돼 있어 열 수 없습니다. 보안이 풀린 파일로 여세요."),
         None => "이 파일은 PDF 형식으로 읽을 수 없습니다. 파일 맨 앞에 PDF 표시가 없습니다. 문서 보안(DRM)으로 암호화된 파일이거나 PDF가 아닌 파일일 수 있습니다.".to_string(),
     };
     Error::new("NOT_PDF", msg).with_detail(p.describe())
@@ -187,6 +187,14 @@ pub fn self_check(data_dir: Option<&Path>) -> Vec<CheckItem> {
                 Err(e) => v.push(item("복구 도구(qpdf) 실행", false, format!("{e} — 보안 프로그램이 실행을 막았을 수 있습니다"))),
             }
         }
+    }
+    // 호환 열기(pypdf): PDF 엔진과 qpdf가 모두 못 여는 스캐너·복합기 PDF를 위한 마지막 단계
+    match crate::pyfix::find() {
+        None => v.push(item("호환 열기(pypdf) 위치", false, "설치 폴더에서 찾지 못했습니다(일부 스캐너 PDF용 보조 수단이라 없어도 일반 PDF는 열립니다)")),
+        Some((py, _)) => match crate::pyfix::version() {
+            Ok(ver) => v.push(item("호환 열기(pypdf) 실행", true, format!("{ver} · {}", py.display()))),
+            Err(e) => v.push(item("호환 열기(pypdf) 실행", false, format!("{} — {e}", py.display()))),
+        },
     }
     // 임시 폴더 쓰기
     let tmp = std::env::temp_dir();

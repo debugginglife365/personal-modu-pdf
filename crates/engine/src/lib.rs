@@ -14,6 +14,7 @@ pub mod ocr;
 pub mod qpdf;
 pub mod pagetools;
 pub mod pii;
+pub mod pyfix;
 pub mod render;
 pub mod rt;
 pub mod save;

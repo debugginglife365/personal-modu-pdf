@@ -10,6 +10,17 @@ Windows용 PDF 도구. **모든 처리는 내 PC 안에서만** 합니다. 무�
 - 마스킹 저장은 "안전 저장"입니다. 쪽 전체를 그림으로 바꿔 글자 정보를 없앤 새 PDF로 저장하고, 저장 뒤 글자가 0인지 다시 검사합니다. 원본 파일은 덮어쓰지 않습니다.
 - OCR의 Claude API 키는 메모리에만 두고 저장하지 않습니다. 외부 OCR은 요금과 중요 정보 유출 가능성을 경고하고 확인한 뒤에만 실행합니다.
 
+## 손상·호환성 문제가 있는 PDF 열기
+PDF 엔진(PDFium)이 못 열면 아래 순서로 다시 시도하고, 끝까지 안 되면 각 단계의 실패 이유를 "진단 복사"로 보여 줍니다.
+1. 앞뒤에 붙은 쓰레기 데이터 제거(외부 프로그램 없음)
+2. qpdf로 구조 복구
+3. **호환 열기(pypdf)**: 동봉한 Python의 pypdf로 읽어 새 PDF로 다시 쓴 뒤 엽니다.
+
+**왜 pypdf(Python)를 하위 프로세스로 부르나.** 일부 스캐너·복합기가 만든 PDF는 용량이 아니라 파서 호환성 문제로 엄격한 파서가 열지 못합니다. 같은 문제를 겪은 다른 사내 PDF 분할 도구에서 .NET의 PdfSharp와 PdfPig(관대한 파싱 옵션 포함)를 모두 시도했지만 회사에서 실제로 쓰는 일부 스캐너·복합기 PDF를 열지 못했고, 같은 파일을 회사에서는 이미 pypdf로 문제없이 처리해 왔습니다. 그래서 새 라이브러리를 찾아 헤매는 대신 검증된 pypdf를 그대로 재사용합니다(`crates/engine/src/pyfix.rs`가 `python\pdf_rewrite.py`를 하위 프로세스로 호출). 반대로 PDF를 새로 만드는 쪽(저장·합치기 등)은 앱이 직접 만드는 파일이라 파싱 위험이 없으므로 PDFium·qpdf를 그대로 씁니다.
+- Python에는 앱이 읽은 내용의 임시 사본만 넘깁니다. 원본 파일 경로는 넘기지 않고, 원본을 바꾸지 않습니다. 암호는 명령줄이 아니라 표준 입력으로 넘깁니다.
+- `python.exe -I`로 실행해 사용자 환경 변수·사용자 패키지를 무시하고 동봉된 pypdf만 씁니다.
+- 동봉: 공식 Python embeddable 배포판 + pypdf 휠(버전·SHA-256 고정, `tools/fetch-deps.sh`). 설정의 "환경 점검"에 "호환 열기(pypdf)" 줄이 나옵니다.
+
 ## 구성
 - `crates/engine`: 순수 Rust 엔진 (PDFium 동적 로딩, qpdf)
 - `src-tauri`: Tauri 2 명령 어댑터, 업데이트
@@ -30,6 +41,8 @@ qpdf가 PATH에 없으면 관련 시험은 건너뜁니다. 일부 샌드박스�
 ```bash
 # 엔진
 cargo test -p modupdf-engine
+# 호환 열기 시험은 Python+pypdf가 있을 때만 돈다(없으면 건너뜀)
+MODUPDF_PYTHON=<pypdf가 설치된 python> MODUPDF_PYREWRITE=$PWD/tools/pyembed/pdf_rewrite.py cargo test -p modupdf-engine --test pyfix
 # 화면 (Playwright가 설치된 node_modules 경로를 NODE_PATH로 지정)
 NODE_PATH=<node_modules> node tests/ui/run.cjs [이름 일부]
 # 실제 앱 화면 점검(xvfb 필요). 합성 PDF 만들기 -> 실행

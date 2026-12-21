@@ -22,4 +22,22 @@ if [ "$OS" = win ]; then
   unzip -q -o "$tmp/qpdf.zip" -d "$tmp/qpdf"
   cp -r "$tmp"/qpdf/qpdf-*/. resources/qpdf/
 fi
+if [ "$OS" = win ]; then
+  # 호환 열기(pypdf): 공식 Python embeddable 배포판 + pypdf 휠(순수 Python, 3.11 이상은 추가 의존성 없음).
+  # 스캐너·복합기 PDF를 PDFium·qpdf가 못 열 때 pypdf로 다시 쓴다(crates/engine/src/pyfix.rs).
+  PY_VER="${PY_VER:-3.12.7}"
+  PYPDF_VER="6.21.2"
+  PYPDF_URL="https://files.pythonhosted.org/packages/1b/4d/c9d2d67f204eff463237a1a8f5e25a6923b7b1043982b91fcaf104c8ef60/pypdf-${PYPDF_VER}-py3-none-any.whl"
+  PYPDF_SHA256="1d44d1a3a200f25062adff0085b02040e4646431ac2ccac22e42679e91466084"
+  curl -fsSL "https://www.python.org/ftp/python/${PY_VER}/python-${PY_VER}-embed-amd64.zip" -o "$tmp/python.zip"
+  curl -fsSL "$PYPDF_URL" -o "$tmp/pypdf.whl"
+  echo "$PYPDF_SHA256  $tmp/pypdf.whl" | sha256sum -c - >/dev/null
+  rm -rf resources/python && mkdir -p resources/python
+  unzip -q -o "$tmp/python.zip" -d resources/python
+  unzip -q -o "$tmp/pypdf.whl" 'pypdf/*' -d resources/python   # ._pth의 "."(python.exe 폴더)에서 import된다
+  cp tools/pyembed/pdf_rewrite.py resources/python/pdf_rewrite.py
+  mkdir -p resources/licenses
+  unzip -p "$tmp/pypdf.whl" "pypdf-${PYPDF_VER}.dist-info/licenses/LICENSE" > resources/licenses/pypdf-LICENSE 2>/dev/null \
+    || unzip -p "$tmp/pypdf.whl" "pypdf-${PYPDF_VER}.dist-info/LICENSE" > resources/licenses/pypdf-LICENSE 2>/dev/null || true
+fi
 echo "ok: resources/ 준비됨 ($OS)"

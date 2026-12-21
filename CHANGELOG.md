@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.6 (2026-12-21)
+- Compatibility open (pypdf): some scanner/copier PDFs that the PDF engine (PDFium) and the repair tool (qpdf) could
+  not open are now read with pypdf and rewritten into a clean PDF, then opened (with a warning to check the content).
+  The installer bundles the official Python embeddable package with pypdf 6.21.2 again (`python\` folder). Only a
+  temporary copy of the file is passed to it, never the original path. Settings → "환경 점검" shows its status.
+- Removed the "보안팀 요청 문구 복사" button (settings and the open-failure dialog) and the hints that told users to
+  ask a security team.
+
 ## 0.2.5 (2026-12-21)
 - Fixed: adding text (also watermark or page numbers) made the saved file much larger because the whole Korean font
   was embedded. Only the characters actually used are embedded now.

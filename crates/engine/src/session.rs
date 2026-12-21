@@ -19,6 +19,8 @@ pub struct Source {
     pub encrypted: bool,
     /// 열 때 손상 복구를 거쳤는지
     pub repaired: bool,
+    /// 손상 복구 중에서도 마지막 단계인 호환 열기(pypdf로 다시 쓰기)를 거쳤는지
+    pub via_pypdf: bool,
     pub bytes: std::sync::Arc<Vec<u8>>,
 }
 
@@ -55,6 +57,8 @@ pub struct Session {
     pub ocr_results: HashMap<String, crate::ocr::OcrResult>,
     pub api_key: Option<String>,
     pub claude_base: String,
+    /// 마지막 열기가 호환 열기(pypdf)로 이루어졌는지
+    pub last_open_pypdf: bool,
 }
 
 const UNDO_LIMIT: usize = 100;
@@ -80,6 +84,7 @@ impl Session {
             ocr_results: HashMap::new(),
             api_key: None,
             claude_base: crate::ocr::CLAUDE_BASE.to_string(),
+            last_open_pypdf: false,
         }
     }
 
@@ -117,6 +122,7 @@ impl Session {
             return Err(diag::not_pdf_error(&probe));
         }
         let mut repaired = false;
+        let mut via_pypdf = false;
         let mut data = bytes;
         let mut pw = password.map(|s| s.to_string());
         let loaded = match pdf.load_pdf_from_byte_vec(data.clone(), password) {
@@ -179,7 +185,31 @@ impl Session {
                                 }
                             }
                         }
+                        // 3) 호환 열기: pypdf로 읽어 새 PDF로 다시 쓴다(스캐너·복합기 PDF의 파서 호환성 문제 대응)
+                        if result.is_none() {
+                            if !crate::pyfix::available() {
+                                notes.push("호환 열기(pypdf): 설치 폴더에서 찾지 못함".into());
+                            } else {
+                                match crate::pyfix::rewrite(&data, password) {
+                                    // 다시 쓴 파일은 암호가 풀린 상태다
+                                    Ok(fixed) => match pdf.load_pdf_from_byte_vec(fixed.clone(), None) {
+                                        Ok(d) => {
+                                            data = fixed;
+                                            repaired = true;
+                                            via_pypdf = true;
+                                            result = Some(d);
+                                        }
+                                        Err(e2) => notes.push(format!("호환 열기(pypdf)로 다시 쓴 뒤에도 PDF 엔진이 열지 못함: {e2:?}")),
+                                    },
+                                    Err(m) => notes.push(format!("호환 열기(pypdf) 실패: {m}")),
+                                }
+                            }
+                        }
                         match result {
+                            Some(d) if via_pypdf => {
+                                pw = None;
+                                d
+                            }
                             Some(d) => {
                                 pw = password.map(|s| s.to_string());
                                 d
@@ -208,7 +238,7 @@ impl Session {
         self.next_source += 1;
         self.sources.insert(
             id,
-            Source { id, name: name.to_string(), path, doc: loaded, encrypted: pw.is_some(), password: pw, sizes, repaired, bytes: std::sync::Arc::new(data) },
+            Source { id, name: name.to_string(), path, doc: loaded, encrypted: pw.is_some(), password: pw, sizes, repaired, via_pypdf, bytes: std::sync::Arc::new(data) },
         );
         Ok(id)
     }
@@ -252,6 +282,7 @@ impl Session {
     }
 
     pub fn open_path(&mut self, path: &Path, password: Option<&str>) -> Result<(DocState, bool)> {
+        self.last_open_pypdf = false;
         let bytes = std::fs::read(path).map_err(|e| {
             let code = e.raw_os_error().map(|c| format!("OS 오류 코드 {c}")).unwrap_or_default();
             let mut er: Error = e.into();
@@ -261,6 +292,7 @@ impl Session {
         let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "문서.pdf".into());
         let sid = self.add_source(&name, Some(path.to_path_buf()), bytes, password)?;
         let repaired = self.sources[&sid].repaired;
+        self.last_open_pypdf = self.sources[&sid].via_pypdf;
         let did = self.new_doc_from_source(sid, None)?;
         Ok((self.state(did)?, repaired))
     }
@@ -271,7 +303,9 @@ impl Session {
             let pw = passwords.get(&p.display().to_string()).map(|s| s.as_str());
             match self.open_path(p, pw) {
                 Ok((st, repaired)) => {
-                    if repaired {
+                    if self.last_open_pypdf {
+                        r.warnings.push(DocWarning { doc_id: st.id, message: "PDF 엔진이 열지 못해 호환 열기(pypdf)로 다시 써서 열었습니다. 일부 내용이 빠졌을 수 있으니 확인하세요.".into() });
+                    } else if repaired {
                         r.warnings.push(DocWarning { doc_id: st.id, message: "손상된 파일이라 복구해서 열었습니다. 일부 내용이 빠졌을 수 있으니 확인하세요.".into() });
                     }
                     r.opened.push(st)

@@ -13,29 +13,12 @@ export async function copyText(t) {
 }
 
 const HINT = {
-  NOT_PDF: '같은 파일을 메모장으로 열었을 때 맨 앞이 %PDF- 가 아니면 PDF가 아니거나 문서 보안(DRM)으로 암호화된 파일입니다. 보안이 풀린 파일을 받아야 하거나, 보안팀에 이 프로그램을 허용 프로그램으로 등록해 달라고 요청해야 합니다(아래 "보안팀 요청 문구 복사").',
-  QPDF_BLOCKED: '보안 프로그램이 복구 도구(qpdf.exe)의 실행을 막았을 수 있습니다. 아래 "환경 점검"의 첫 줄(앱 실행 파일 위치)과 qpdf 위치를 보안 담당자에게 허용 요청하세요.',
+  NOT_PDF: '같은 파일을 메모장으로 열었을 때 맨 앞이 %PDF- 가 아니면 PDF가 아니거나 문서 보안(DRM)으로 암호화된 파일입니다. 보안이 풀린 파일로 여세요.',
+  QPDF_BLOCKED: '보안 프로그램이 복구 도구(qpdf.exe)의 실행을 막았을 수 있습니다. 아래 "환경 점검"에서 qpdf 위치와 실행 결과를 확인하세요.',
   CORRUPT: '같은 파일이 Edge나 Chrome에서 열린다면 아래 진단 내용을 알려 주세요. 원인을 좁히는 데 쓰입니다.',
   UNSUPPORTED_SECURITY: '문서 보안 프로그램이 건 암호화일 수 있습니다. 보안이 풀린 파일을 받아야 합니다.',
   IO: '파일이 다른 프로그램에서 열려 있거나 보안 프로그램이 읽기를 막았을 수 있습니다. 파일을 다른 폴더로 복사한 뒤 다시 열어 보세요.',
 };
-
-/** 보안팀에 "허용 프로그램으로 등록해 달라"고 요청할 때 붙여 넣을 문구 */
-export function securityRequestText(files = []) {
-  const i = S.info;
-  return [
-    '[문서 보안(DRM) 허용 프로그램 등록 요청]',
-    `프로그램: 모두의 PDF (무료, 오픈소스 MIT) 버전 ${i.version || ''}`,
-    `실행 파일: ${i.exe || '(알 수 없음)'}`,
-    '용도: PDF 보기·합치기·나누기·개인정보 가리기(마스킹). 문서와 서명은 PC 밖으로 보내지 않고, 네트워크는 업데이트 확인(github.com)에만 씁니다.',
-    files.length ? `열리지 않은 파일: ${files.map(baseName).join(', ')}` : '',
-    '현상: 위 프로그램이 문서 보안으로 암호화된 PDF를 복호화된 상태로 읽지 못합니다.',
-    '요청: 위 프로그램을 허용 프로그램으로 등록해 주세요. 등록 기준(파일 이름·경로·해시·서명)과, 버전이 바뀔 때 다시 등록해야 하는지도 알려 주세요.',
-  ].filter(Boolean).join('\n');
-}
-export async function copySecurityRequest(files = []) {
-  toast((await copyText(securityRequestText(files))) ? '보안팀 요청 문구를 복사했습니다' : '복사하지 못했습니다');
-}
 
 const failText = list => list.map(f => [`파일: ${baseName(f.path)}`, `코드: ${f.code}`, f.message, f.detail || ''].filter(Boolean).join('\n')).join('\n\n') + `\n\n앱 ${S.info.version || ''} / ${S.info.os || ''}`;
 
@@ -46,7 +29,6 @@ export function openFailDlg(list) {
     title: '파일을 열지 못했습니다', body, sticky: false,
     buttons: [
       { t: '진단 복사', f: async () => { toast((await copyText(failText(list))) ? '진단 내용을 복사했습니다' : '복사하지 못했습니다. 화면의 글자를 직접 선택해 복사하세요'); } },
-      ...(list.some(f => ['NOT_PDF', 'QPDF_BLOCKED', 'UNSUPPORTED_SECURITY'].includes(f.code)) ? [{ t: '보안팀 요청 문구 복사', f: () => copySecurityRequest(list.map(f => f.path)) }] : []),
       { t: '환경 점검', f: () => { closeDlg(); dlgSelfCheck(); } },
       { t: '닫기', c: 'pri' },
     ],

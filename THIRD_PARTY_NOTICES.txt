@@ -10,6 +10,10 @@ Bundled binaries
   its bundled third-party libraries such as FreeType, libjpeg-turbo, zlib,
   lcms2, OpenJPEG, ICU; see the licenses folder shipped with the binaries).
 - qpdf (qpdf.exe and DLLs), https://github.com/qpdf/qpdf . License: Apache-2.0.
+- Python embeddable package (python\), https://www.python.org/ . License: PSF License
+  (python\LICENSE.txt).
+- pypdf 6.21.2 (python\pypdf), https://github.com/py-pdf/pypdf . License: BSD-3-Clause
+  (licenses\pypdf-LICENSE).
 
 Rust crates (non-exhaustive; run `cargo license` for the full list)
 - tauri, tauri-plugin-dialog, tauri-plugin-updater: MIT or Apache-2.0
