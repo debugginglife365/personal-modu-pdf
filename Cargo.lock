@@ -2097,7 +2097,7 @@ dependencies = [
 
 [[package]]
 name = "modupdf"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "base64 0.22.1",
  "modupdf-engine",
@@ -2112,7 +2112,7 @@ dependencies = [
 
 [[package]]
 name = "modupdf-engine"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "allsorts",
  "base64 0.22.1",
