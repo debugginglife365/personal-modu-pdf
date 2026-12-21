@@ -367,7 +367,7 @@ test('32 열기 실패: 이유·진단을 화면에 보여 주고 복사·환경
   // DRM 의심이면 보안팀 요청 문구 버튼이 있고, 문구에 실행 파일·보조 프로그램·열리지 않은 파일 이름이 들어간다
   assert.ok(await page.locator('#modal button:has-text("보안팀 요청 문구 복사")').count() === 1);
   const req = await page.evaluate(async () => (await import('./js/diag.js')).securityRequestText(['/t/drm-file.pdf']));
-  assert.match(req, /modupdf\.exe/); assert.match(req, /python\.exe/); assert.match(req, /drm-file\.pdf/); assert.match(req, /허용 프로그램으로 등록/);
+  assert.match(req, /modupdf\.exe/); assert.doesNotMatch(req, /python\.exe/); assert.match(req, /drm-file\.pdf/); assert.match(req, /허용 프로그램으로 등록/);
   await page.click('#modal button:has-text("환경 점검")');
   await page.waitForSelector('#modal >> text=앱 실행 파일'); assert.strictEqual(await cnt(app, 'self_check'), 1);
   assert.match(await page.locator('#modal').innerText(), /통과/);

@@ -188,20 +188,6 @@ pub fn self_check(data_dir: Option<&Path>) -> Vec<CheckItem> {
             }
         }
     }
-    // 호환 읽기(python.exe): 문서 보안(DRM)이 허용한 프로그램으로만 읽히는 파일을 위한 보조 수단
-    match crate::compat::find() {
-        None => v.push(item("호환 읽기(python.exe) 위치", false, "설치 폴더에서 찾지 못했습니다(DRM 파일을 읽는 보조 수단이라 없어도 일반 PDF는 열립니다)")),
-        Some((py, _)) => {
-            let f = std::env::temp_dir().join(format!("modupdf-compat-check-{}.txt", std::process::id()));
-            let r = std::fs::write(&f, b"ok").map_err(|e| e.to_string()).and_then(|_| crate::compat::read_via_python(&f));
-            let _ = std::fs::remove_file(&f);
-            v.push(match r {
-                Ok(b) if b == b"ok" => item("호환 읽기(python.exe) 실행", true, py.display().to_string()),
-                Ok(_) => item("호환 읽기(python.exe) 실행", false, format!("{} — 읽은 내용이 다릅니다", py.display())),
-                Err(e) => item("호환 읽기(python.exe) 실행", false, format!("{} — {e}", py.display())),
-            });
-        }
-    }
     // 임시 폴더 쓰기
     let tmp = std::env::temp_dir();
     let tp = tmp.join(format!("modupdf-check-{}.tmp", std::process::id()));

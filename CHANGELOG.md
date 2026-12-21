@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 (2026-12-21)
+- Removed the DRM compatibility reader and the bundled python.exe. Files that a document-security (DRM) product keeps
+  encrypted can no longer be opened; ask your security team to register the app as an allowed program instead.
+  Installing over an older version deletes its python folder.
+
 ## 0.2.0 (2026-12-19)
 - OCR "Apply to this document": the recognized text is laid invisibly over the original pages, so text can be
   selected, copied and searched right away without exporting a new file (Windows OCR only, undoable, saved into

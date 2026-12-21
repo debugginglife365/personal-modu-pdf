@@ -19,7 +19,6 @@ pub fn run() {
             if let Ok(res) = app.path().resource_dir() {
                 modupdf_engine::rt::set_search_dirs(vec![res.join("pdfium"), res.join("resources").join("pdfium")]);
                 modupdf_engine::qpdf::set_search_dirs(vec![res.join("qpdf").join("bin"), res.join("qpdf"), res.join("resources").join("qpdf").join("bin")]);
-                modupdf_engine::compat::set_search_dirs(vec![res.join("python"), res.join("resources").join("python")]);
             }
             // 실행 인자·PDF 연결로 들어온 파일(사용자가 고른 것으로 본다)
             let st = app.state::<AppState>();

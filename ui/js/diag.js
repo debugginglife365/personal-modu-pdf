@@ -27,7 +27,6 @@ export function securityRequestText(files = []) {
     '[문서 보안(DRM) 허용 프로그램 등록 요청]',
     `프로그램: 모두의 PDF (무료, 오픈소스 MIT) 버전 ${i.version || ''}`,
     `실행 파일: ${i.exe || '(알 수 없음)'}`,
-    i.python ? `호환 읽기용 보조 프로그램: ${i.python} (Python 공식 embeddable 배포판)` : '',
     '용도: PDF 보기·합치기·나누기·개인정보 가리기(마스킹). 문서와 서명은 PC 밖으로 보내지 않고, 네트워크는 업데이트 확인(github.com)에만 씁니다.',
     files.length ? `열리지 않은 파일: ${files.map(baseName).join(', ')}` : '',
     '현상: 위 프로그램이 문서 보안으로 암호화된 PDF를 복호화된 상태로 읽지 못합니다.',

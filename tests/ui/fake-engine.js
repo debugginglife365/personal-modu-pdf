@@ -49,7 +49,7 @@
     self_check: () => (F.selfCheckBad
       ? [{ name: '앱 실행 파일', ok: true, detail: 'C:\\Users\\t\\AppData\\Local\\모두의 PDF\\modupdf.exe' }, { name: '복구 도구(qpdf) 실행', ok: false, detail: '액세스가 거부되었습니다 (os error 5)' }, { name: '업데이트용 · GitHub 직접 연결(443)', ok: false, detail: '실패 (140.82.0.1:443: timed out)' }]
       : [{ name: '앱 실행 파일', ok: true, detail: 'C:\\app\\modupdf.exe' }, { name: 'PDF 엔진(pdfium) 불러오기', ok: true, detail: 'pdfium.dll' }]),
-    app_info: () => ({ version: '1.0.0', os: 'test', pdfium: 'x', qpdf: 'x', repo: F.repoSet ? 'o/r' : 'OWNER/REPO', exe: 'C:\\Users\\t\\AppData\\Local\\모두의 PDF\\modupdf.exe', python: 'C:\\Users\\t\\AppData\\Local\\모두의 PDF\\python\\python.exe' }),
+    app_info: () => ({ version: '1.0.0', os: 'test', pdfium: 'x', qpdf: 'x', repo: F.repoSet ? 'o/r' : 'OWNER/REPO', exe: 'C:\\Users\\t\\AppData\\Local\\모두의 PDF\\modupdf.exe' }),
     allow_recent: () => {},
     open_documents: a => {
       const opened = [], failed = [];
