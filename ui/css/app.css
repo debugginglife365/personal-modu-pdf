@@ -242,3 +242,10 @@ body.placing .pbox,body.placing .pbox *{cursor:crosshair!important}
 .dcol{min-width:0;overflow-wrap:anywhere}
 .d-del{background:#ffd9d6;color:#8a1b13;text-decoration:line-through;border-radius:3px;padding:0 2px}
 .d-ins{background:#cdeed7;color:#14572f;border-radius:3px;padding:0 2px}
+
+#typein{position:fixed;z-index:60;width:260px;height:32px;padding:0 10px;font-size:14px;color:#000;background:#fff;border:2px solid var(--blue);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#insp .full{width:100%;margin-bottom:6px;justify-content:center}
+@media (max-width:1180px){#tool [data-act=dlgMerge] span,#tool [data-act=dlgSplit] span{display:none}}
+#tool.nodoc [data-act=undo],#tool.nodoc [data-act=redo],#tool.nodoc .vr,#tool.nodoc [data-act=toolSelect],#tool.nodoc [data-act=toolHand],#tool.nodoc [data-act=rotL],#tool.nodoc [data-act=rotR],#tool.nodoc [data-act=find],#tool.nodoc [data-act=fullscreen],#tool.nodoc [data-act=dlgSplit],#tool.nodoc [data-act=ocr],#tool.nodoc [data-act=print],#tool.nodoc [data-act=save]{display:none}
+@media (max-width:1280px){#tool [data-act=ocr] span,#tool [data-act=print] span{display:none}}
+@media (max-width:1100px){#tool{gap:2px}#tool .vr{margin:0 2px}#tool [data-act=tools] span,#tool [data-act=fullscreen]{display:none}#tool .seg button{padding-left:8px;padding-right:8px}}

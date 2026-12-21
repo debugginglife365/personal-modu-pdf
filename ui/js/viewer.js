@@ -1,6 +1,6 @@
 // 연속 스크롤 뷰어. 보이는 쪽(앞뒤 한 화면)만 그림을 요청하고, 나머지는 자리만 잡는다(수백 쪽도 가볍게).
 import { $, $$, esc, clamp } from './util.js';
-import { S, D, vis, curIndex, curPage, setCur, pageById, hooks } from './state.js';
+import { S, D, vis, curIndex, curPage, setCur, pageById, hooks, isPut } from './state.js';
 import { inv, pageUrl, imageUrl } from './api.js';
 import { viewSize, rectToView, K, isSide } from './geom.js';
 
@@ -174,13 +174,13 @@ function inner(p, o, W, H, content) {
   return `<div class="oin" style="width:${iw}px;height:${ih}px;transform:translate(-50%,-50%) rotate(${p.rot}deg)">${content}</div>`;
 }
 export function ovlHTML(d, p, box) {
-  const W = box.offsetWidth, H = box.offsetHeight, edit = S.mode === 'mask' || S.mode === 'sign';
+  const W = box.offsetWidth, H = box.offsetHeight, edit = S.mode === 'mask' || isPut();
   let h = '';
   const selId = S.sel && S.sel.docId === d.id && S.sel.pageId === p.id ? S.sel.id : null;
   for (const o of p.overlays) {
     const r = rectToView(p, o.rect), st = `left:${r.x * W}px;top:${r.y * H}px;width:${r.w * W}px;height:${r.h * H}px`;
     const sel = edit && selId === o.id;
-    const mine = (S.mode === 'mask' && o.type === 'mask') || (S.mode === 'sign' && o.type !== 'mask');
+    const mine = (S.mode === 'mask' && o.type === 'mask') || (isPut() && o.type !== 'mask');
     const cls = `obj ${sel ? 'sel' : ''}`;
     if (o.type === 'mask') {
       const mos = o.color === 'mosaic', light = !mos && /^#(fff|ffffff)$/i.test(o.color);
@@ -218,7 +218,7 @@ function pendingFx(d, p, W, H) {
 }
 const HANG = { n: 0, ne: 45, e: 90, se: 135, s: 180, sw: 225, w: 270, nw: 315 };
 const cursorFor = (h, rot) => ['ns', 'nesw', 'ew', 'nwse'][(((HANG[h] + rot) % 180) + 180) % 180 / 45] + '-resize';
-export function handleKinds(o) { return S.mode === 'sign' && o.type !== 'highlight' ? ['se', 'nw', 'ne', 'sw'] : ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']; }
+export function handleKinds(o) { return isPut() && o.type !== 'highlight' ? ['se', 'nw', 'ne', 'sw'] : ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']; }
 function handles(p, o) {
   const pos = { nw: [0, 0], n: [50, 0], ne: [100, 0], e: [100, 50], se: [100, 100], s: [50, 100], sw: [0, 100], w: [0, 50] };
   return handleKinds(o).map(h => `<i class="h" data-h="${h}" style="left:${pos[h][0]}%;top:${pos[h][1]}%;cursor:${cursorFor(h, p.rot)}"></i>`).join('');

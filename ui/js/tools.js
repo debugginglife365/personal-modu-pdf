@@ -16,8 +16,8 @@ import { dlgInfo, dlgPerms, dlgAnnots, dlgResize, dlgRegions, dlgImages, dlgStam
 
 const TOOLS = {
   '보기·정리': [['뷰어', '연속 스크롤·확대·검색', 'viewer'], ['합치기', '여러 파일을 한 문서로', 'merge'], ['나누기', '범위·N쪽·낱장', 'split'], ['파일 크기·쪽수별 나누기', '메일 첨부 용량에 맞춤', 'splitsize'], ['회전', '선택한 쪽 돌리기', 'organize'], ['삭제', 'Delete 키로 바로', 'organize'], ['순서 변경', '끌어서 옮기기', 'organize'], ['페이지 추출', '선택한 쪽만 새 파일', 'extract'], ['빈 페이지 지우기', '스캔본 빈 쪽 정리', 'blank'], ['여백 자르기', '가장자리 잘라내기', 'crop'], ['모아찍기', '한 장에 2쪽·4쪽', 'nup']],
-  '가리기·보안': [['마스킹', '끌어서 가리고 이미지화 저장', 'mask'], ['개인정보 자동 찾기', '주민·전화·계좌·사업자·여권 등', 'auto'], ['단어 입력해 모두 가리기', '이름·회사명 한 번에', 'word'], ['숨은 요소 제거', '작성자·주석·첨부파일', 'hidden'], ['암호 설정·해제', '열기 암호', 'password']],
-  '서명·넣기': [['서명·도장', '보관함은 이 PC에만', 'sign'], ['주석·글자 넣기', '글자·메모·형광펜', 'note'], ['이미지 넣기', '로고·사진 얹기', 'image'], ['워터마크', '대외비 등', 'watermark'], ['페이지 번호', '아래 가운데 등', 'pagenum'], ['양식 평면화', '입력 칸을 고정', 'flatten']],
+  '마스킹·보안': [['마스킹', '끌어서 가리고 이미지화 저장', 'mask'], ['개인정보 자동 찾기', '주민·전화·계좌·사업자·여권 등', 'auto'], ['단어 입력해 모두 가리기', '이름·회사명 한 번에', 'word'], ['숨은 요소 제거', '작성자·주석·첨부파일', 'hidden'], ['암호 설정·해제', '열기 암호', 'password']],
+  '서명·삽입': [['서명·도장', '보관함은 이 PC에만', 'sign'], ['주석·글자 넣기', '글자·메모·형광펜', 'note'], ['이미지 넣기', '로고·사진 얹기', 'image'], ['워터마크', '대외비 등', 'watermark'], ['페이지 번호', '아래 가운데 등', 'pagenum'], ['양식 평면화', '입력 칸을 고정', 'flatten']],
   '변환·최적화': [['그림 → PDF', 'JPG·PNG 묶기', 'img2pdf'], ['PDF → 그림', '해상도 선택', 'pdf2img'], ['PDF → 텍스트', '글자만 txt로', 'text'], ['글자 인식(OCR)', '스캔본을 검색 가능하게', 'ocr'], ['용량 줄이기', '압축', 'compress'], ['스캔본 대비·밝기 조정', '흐린 스캔 또렷하게', 'adjust']],
   '쪽 다루기': [['용지 크기·배율 바꾸기', 'A4·Letter에 맞추거나 비율로 줄이고 늘리기', 'resize'], ['한 쪽을 구역별로 나누기', '책 펼침면·한 장에 두 쪽 스캔 나누기', 'regions'], ['목차별 나누기', '북마크(장·절)마다 파일 하나', 'chapters'], ['다른 PDF 겹쳐 넣기', '양식지·배경 PDF를 각 쪽 위나 아래에', 'stamp'], ['포함된 이미지 꺼내기', '문서 안의 그림을 파일로', 'images']],
   '문서 관리': [['문서 정보 보기·편집', '제목·작성자·키워드, 제목으로 파일 이름', 'info'], ['인쇄·복사 제한', '권한 암호로 잠그기', 'perms'], ['주석 모두 지우기', '메모·형광펜·링크', 'annots']],
@@ -43,7 +43,7 @@ export async function runTool(name) {
   if (a === 'ocr' && !D()) { toast('먼저 문서를 열어 주세요'); return; }
   if (!D()) { toast('먼저 PDF를 열어 주세요'); leaveTools(); if (!await pickAndOpen()) { hooks.render(); return; } }
   leaveTools();
-  if (['viewer', 'organize', 'mask', 'sign'].includes(a)) { hooks.setMode(a); return; }
+  if (['viewer', 'organize', 'mask', 'sign', 'insert'].includes(a)) { hooks.setMode(a); return; }
   if (a === 'extract') { hooks.setMode('organize'); toast('쪽을 고른 뒤 "선택한 쪽만 새 파일로"를 누르세요'); return; }
   if (a === 'auto' || a === 'word') { hooks.setMode('mask'); if (a === 'auto') autoFind(); else $('#word')?.focus(); return; }
   hooks.setMode('viewer');
@@ -111,13 +111,13 @@ async function dlgTool(kind) {
       title: '주석·글자 넣기', ok: '넣기',
       opt: `${sel1('nk', '종류', [['text', '글자'], ['memo', '메모'], ['hl', '형광펜']])}<div class="field"><label for="nt">내용</label><input type="text" id="nt" value="확인 완료"></div><p class="sub">만든 뒤 쪽에서 놓을 곳을 클릭합니다. 넣은 뒤에도 끌어서 옮기고, Delete로 지웁니다.</p>`,
       view: () => prevPage(d, cur),
-      run: async () => { const k = $('#nk').value, t = k === 'hl' ? '' : $('#nt').value.trim(); if (k !== 'hl' && !t) { toast('내용을 입력해 주세요'); return; } closeDlg(); hooks.setMode('sign'); armPlace(k === 'hl' ? mk.highlight() : mk.text(t, k === 'memo' ? 'memo' : 'text'), k === 'hl' ? '형광펜' : k === 'memo' ? '메모' : '글자'); },
+      run: async () => { const k = $('#nk').value, t = k === 'hl' ? '' : $('#nt').value.trim(); if (k !== 'hl' && !t) { toast('내용을 입력해 주세요'); return; } closeDlg(); hooks.setMode('insert'); armPlace(k === 'hl' ? mk.highlight() : mk.text(t, k === 'memo' ? 'memo' : 'text'), k === 'hl' ? '형광펜' : k === 'memo' ? '메모' : '글자'); },
     },
     image: {
       title: '이미지 넣기', ok: '넣기',
       opt: `<div class="field"><label>그림 파일</label><button id="ib">그림 고르기…</button></div><p class="sub" id="in">현재 화면의 쪽에 넣은 뒤 끌어서 옮기고 모서리로 크기를 바꿉니다.</p>`,
       view: () => (imgInfo ? `<div style="display:flex;justify-content:center"><img alt="" src="${imageUrl(imgInfo.imageId)}" style="max-width:100%;max-height:290px;background:var(--paper)"></div>` : prevPage(d, cur)),
-      run: async () => { if (!imgInfo) { toast('그림을 골라 주세요'); return; } closeDlg(); hooks.setMode('sign'); await placeVisible(mk.image(imgInfo.imageId, imgInfo.wPx, imgInfo.hPx, 'image', .3)); },
+      run: async () => { if (!imgInfo) { toast('그림을 골라 주세요'); return; } closeDlg(); hooks.setMode('insert'); await placeVisible(mk.image(imgInfo.imageId, imgInfo.wPx, imgInfo.hPx, 'image', .3)); },
       init: upd => { $('#ib').onclick = async () => { try { const ps = await inv('pick_open_files', { kind: 'image', multiple: false }); if (!ps.length) return; imgInfo = await inv('image_register_file', { path: ps[0] }); $('#in').textContent = baseName(ps[0]); upd(); } catch (e) { toast(errText(e)); } }; },
     },
     nup: {

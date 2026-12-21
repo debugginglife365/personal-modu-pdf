@@ -1,7 +1,17 @@
 # Changelog
 
+## 0.2.4 (2026-12-21)
+- New "Insert" tab (F9) next to view / organize / masking / signature: type text, add images, highlight, memo, date,
+  check mark, watermark and page numbers from one panel.
+- Text you added can now be restyled: size, color and bold.
+- The masking tab is now called "마스킹" (was "가리기").
+- Print and OCR moved out of the "⋯" menu into the toolbar.
+- The start screen no longer shows a row of disabled buttons.
+- Fixed: the Save button could be cut off in a narrow window.
+
 ## 0.2.3 (2026-12-21)
 - New red icon (document with a PDF band) so the app is easy to tell apart as a PDF program at small sizes.
+- "Type text" button in the toolbar (and in the sign panel): click a spot on the page and type right there.
 - Title bar: a separate sun/moon button switches light and dark; settings now has a gear icon (the old icon looked
   like a sun).
 - Fixed: saving with "flatten form fields" could crash the app (the page was used after PDFium had closed it).

@@ -1,6 +1,6 @@
 // 키보드: 글자 키는 event.code(한글 입력 상태에서도 동작). WebView2 기본 단축키는 막고 앱 동작으로 바꾼다.
 import { $ } from './util.js';
-import { S, D, hooks, vis, findOverlay } from './state.js';
+import { S, D, hooks, vis, findOverlay, isPut } from './state.js';
 import { dlgOpen, getDlg, closeDlg, menuOpen, closeMenu, menuKey } from './kit.js';
 import { hasGesture, cancelGesture } from './gesture.js';
 import { selectObj, delObj, dupObj, nudge, dlgEditText, isPlacing, cancelPlace, placeArmedHere } from './edit.js';
@@ -16,6 +16,7 @@ const inField = t => !!t?.matches?.('input:not([type=range]):not([type=checkbox]
 
 export function initShortcuts(A) {
   addEventListener('keydown', e => {
+    if (e.target.id === 'typein') return;   // 입력 상자가 Enter·Esc를 직접 처리한다(Esc가 blur로 저장되지 않게)
     const k = e.key, code = e.code, ctrl = e.ctrlKey || e.metaKey, d = D(), t = e.target;
     if (e.isComposing) return;
     const stop = () => e.preventDefault();
@@ -61,7 +62,7 @@ export function initShortcuts(A) {
     if (ctrl && code === 'KeyG') { stop(); if (S.mode === 'organize') A.mode('viewer'); const n = $('#pageno'); n?.focus(); n?.select(); return; }
     if (k === 'F3') { stop(); S.find ? A[e.shiftKey ? 'findPrev' : 'findNext']() : A.find(); return; }
     if (k === 'F4') { stop(); A.side(); return; }
-    const fm = { F5: 'viewer', F6: 'organize', F7: 'mask', F8: 'sign' }[k]; if (fm) { stop(); A.mode(fm); return; }
+    const fm = { F5: 'viewer', F6: 'organize', F7: 'mask', F8: 'sign', F9: 'insert' }[k]; if (fm) { stop(); A.mode(fm); return; }
     if (k === 'F11') { stop(); document.body.classList.contains('fs') ? A.exitFs() : A.fullscreen(); return; }
     if (t.id === 'pageno') { if (k === 'Enter') { stop(); const n = parseInt(t.value, 10); t.blur(); if (n) gotoPage(n - 1); } return; }
     if (t.id === 'word' && k === 'Enter') { stop(); wordFind(); return; }
@@ -89,7 +90,7 @@ export function initShortcuts(A) {
       if (k === 'ContextMenu' || (e.shiftKey && k === 'F10')) { stop(); const c = $(`.card[data-card="${d.focus}"]`) || $('.card'); if (c) { const r = c.getBoundingClientRect(); A.contextFor(r.left + 40, r.top + 40, c); } return; }
       return;
     }
-    if (k === 'Enter' && S.sel && S.mode === 'sign' && !t.closest?.('button')) { const f = findOverlay(); if (f && f.o.type === 'text') { stop(); dlgEditText(S.sel); return; } }
+    if (k === 'Enter' && S.sel && isPut() && !t.closest?.('button')) { const f = findOverlay(); if (f && f.o.type === 'text') { stop(); dlgEditText(S.sel); return; } }
     if (S.sel && k.startsWith('Arrow')) { stop(); nudge(k, e.shiftKey); return; }
     if (ctrl && code === 'KeyD') { stop(); dupObj(); return; }
     if (ctrl && code === 'KeyA') { stop(); A.selectText(); return; }

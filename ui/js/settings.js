@@ -31,10 +31,10 @@ export function privacy() {
 export function dlgHelp() {
   const g = [
     ['파일', [['열기', 'Ctrl+O'], ['새 파일로 저장', 'Ctrl+S'], ['인쇄', 'Ctrl+P'], ['탭 닫기', 'Ctrl+W'], ['다음 / 이전 탭', 'Ctrl+Tab / +Shift'], ['되돌리기 / 다시 실행', 'Ctrl+Z / Ctrl+Y']]],
-    ['화면', [['보기·정리·가리기·서명', 'F5 ~ F8'], ['왼쪽 패널', 'F4'], ['전체 화면', 'F11'], ['도움말', 'F1 또는 ?']]],
+    ['화면', [['보기·정리·마스킹·서명·삽입', 'F5 ~ F9'], ['왼쪽 패널', 'F4'], ['전체 화면', 'F11'], ['도움말', 'F1 또는 ?']]],
     ['보기', [['확대 / 축소 / 100%', 'Ctrl + / - / 0'], ['확대·축소', 'Ctrl+휠'], ['본문 검색', 'Ctrl+F'], ['다음 / 이전 결과', 'Enter / Shift+Enter'], ['쪽 번호로 이동', 'Ctrl+G'], ['이전 / 다음 쪽', 'PageUp / PageDown'], ['처음 / 끝', 'Home / End'], ['글자 선택 / 손도구', 'V / H, Space'], ['회전 오른쪽 / 왼쪽', 'R / Shift+R']]],
     ['페이지 정리', [['하나 / 추가 / 범위 선택', '클릭 / Ctrl / Shift'], ['전체 선택 / 해제', 'Ctrl+A / Esc'], ['삭제', 'Delete'], ['복제', 'Ctrl+D'], ['이동하며 선택', '방향키 (+Shift)'], ['쪽 순서 옮기기', 'Alt+방향키'], ['회전', 'R / Shift+R'], ['크게 보기', '더블클릭 / Enter'], ['메뉴', '우클릭 / Shift+F10']]],
-    ['가리기·서명', [['지우기', 'Delete'], ['조금 / 크게 이동', '방향키 / Shift'], ['복제', 'Ctrl+D'], ['선택 해제·끌기 취소', 'Esc']]]];
+    ['마스킹·서명·삽입', [['지우기', 'Delete'], ['조금 / 크게 이동', '방향키 / Shift'], ['복제', 'Ctrl+D'], ['선택 해제·끌기 취소', 'Esc']]]];
   openDlg({ title: '단축키', body: `<div class="keys">${g.map(s => `<section><h5>${s[0]}</h5>${s[1].map(k => `<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join('')}</section>`).join('')}</div>`, left: '<span class="sub">한글 입력 상태에서도 그대로 동작합니다</span>', buttons: [{ t: '닫기', c: 'pri' }] });
 }
 export async function dlgReleases() {

@@ -1,6 +1,8 @@
 // 앱 상태. 문서의 진짜 상태는 Rust 쪽 세션이고, 여기는 그 사본(st)과 화면 상태만 가진다.
 import { clamp } from './util.js';
 
+/** 쪽 위 항목(서명·글자·이미지 등)을 다루는 화면 */
+export const isPut = (m = S.mode) => m === 'sign' || m === 'insert';
 export const S = {
   docs: [], active: null, mode: 'viewer', prevMode: null,
   zoom: 1, fit: 'width', fitMax: null, tool: 'select', space: false,

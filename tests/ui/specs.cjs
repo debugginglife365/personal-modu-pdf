@@ -249,7 +249,7 @@ test('19 업데이트: 저장소가 정해지지 않으면 오류 없이 사용�
 test('20 외부 OCR: 기본 꺼짐, 켜면 상태 표시, 실행마다 경고·먼저 마스킹·확인', async c => run(c, {}, async app => {
   const { page } = app; await openDoc(app, '/t/scan.pdf');
   assert.match(await page.textContent('#priv'), /내 PC에서만 처리/);
-  await page.click('#tool [data-act=moreMenu]'); await page.click('#menu >> text=글자 인식'); await page.waitForSelector('#modal .dlg');
+  await page.click('#tool [data-act=ocr]'); await page.waitForSelector('#modal .dlg');
   assert.ok(await page.locator('[name=eng][value=claude]').isDisabled(), '외부 엔진은 꺼진 상태에서 고를 수 없음');
   await page.click('#ex'); await page.waitForSelector('#modal .dlg'); assert.match(await page.textContent('#priv'), /외부 OCR 켜짐/);
   await page.check('[name=eng][value=claude]'); await page.fill('#key', 'sk-test'); await page.click('#db1'); await page.waitForSelector('#extwarn');
@@ -438,7 +438,7 @@ test('38 글자 선택: 선택 도구에서 글자를 끌면 선택되고 복사
 test('39 OCR 결과를 열린 문서에 바로 적용: 새 파일 없이 글자 선택·검색이 시작된다', async c => run(c, {}, async app => {
   const { page } = app; await openDoc(app, '/t/scan.pdf');
   assert.strictEqual(await page.locator('.pbox .tl span').count(), 0, '스캔 문서는 처음엔 선택할 글자가 없다');
-  await page.click('#tool [data-act=moreMenu]'); await page.click('#menu >> text=글자 인식'); await page.waitForSelector('#modal .dlg');
+  await page.click('#tool [data-act=ocr]'); await page.waitForSelector('#modal .dlg');
   await page.check('[name=eng][value=windows]'); await page.click('#db1'); await page.waitForSelector('#modal >> text=글자 인식 완료');
   assert.strictEqual(await page.locator('#modal button:has-text("이 문서에 적용")').count(), 1);
   assert.strictEqual(await page.locator('#modal button:has-text("검색 가능한 새 PDF")').count(), 1, '새 파일로 내보내는 길도 그대로');
@@ -582,6 +582,30 @@ test('52 제목줄: 해·달 버튼은 테마만 바꾸고, 설정은 톱니바�
   await page.click('#title [data-act=settings]'); await page.waitForSelector('#themes'); await page.click('#themes [data-th=dark]'); await sleep(200);
   assert.strictEqual(await t.getAttribute('aria-label'), '밝은 화면으로', '설정에서 바꿔도 버튼이 따라간다');
   assert.notStrictEqual(await t.innerHTML(), await page.locator('#title [data-act=settings]').innerHTML());
+}));
+
+test('53 삽입 탭 "글자 입력": 쪽을 클릭하면 그 자리에서 타이핑해 넣고, Esc는 취소', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  await page.keyboard.press('F9'); await sleep(200); await page.click('#insp [data-act=addText]'); await page.waitForSelector('#placehint');
+  const box = await page.locator('#stage .pg, #stage [data-page]').first().boundingBox();
+  await page.mouse.click(box.x + box.width * .3, box.y + 120); await page.waitForSelector('#typein');
+  await sleep(150); await page.keyboard.type('receipt 12'); await page.keyboard.press('Enter'); await sleep(400);
+  assert.strictEqual(await page.locator('#typein').count(), 0);
+  const a = (await calls(app, 'overlay_add')).at(-1); assert.ok(a, 'overlay_add 호출'); const o = a.args.overlay; assert.strictEqual(o.text, 'receipt 12'); assert.strictEqual(o.fromStart, undefined);
+  const n = (await calls(app, 'overlay_add')).length;
+  await page.click('#insp [data-act=addText]'); await page.mouse.click(box.x + box.width * .5, box.y + 200); await page.waitForSelector('#typein'); await sleep(150); await page.keyboard.type('no'); await page.keyboard.press('Escape'); await sleep(300);
+  assert.strictEqual((await calls(app, 'overlay_add')).length, n, 'Esc는 넣지 않는다');
+}));
+
+test('54 삽입 탭: 한곳에서 넣고, 글자는 크기·색·굵기를 바꾼다. 좁은 창에서도 저장 버튼이 보인다', async c => run(c, { viewport: { width: 1024, height: 700 } }, async app => {
+  const { page } = app; await openDoc(app);
+  const tabs = await page.locator('#tool .seg button').allInnerTexts(); assert.deepStrictEqual(tabs.map(x => x.trim()), ['보기', '페이지 정리', '마스킹', '서명·도장', '삽입']);
+  for (const k of ['F5', 'F6', 'F7', 'F8', 'F9']) { await page.keyboard.press(k); await sleep(200); const b = await page.locator('#tool [data-act=save]').boundingBox(); assert.ok(b && b.x + b.width <= 1024, `${k} 저장 버튼이 잘림`); }
+  const names = await page.locator('#insp button').allInnerTexts(); for (const n of ['글자 입력', '이미지 넣기', '형광펜', '메모', '오늘 날짜', '체크 표시', '워터마크', '쪽 번호']) assert.ok(names.some(x => x.trim() === n), n + ' 없음');
+  await page.click('#insp [data-act=addMark][data-arg=date]'); await page.waitForSelector('#placehint'); await page.keyboard.press('Enter'); await sleep(500);
+  await page.waitForSelector('#tsz'); await page.selectOption('#tsz', '24'); await sleep(300); await page.selectOption('#tco', '#c4141b'); await sleep(300); await page.check('#insp [data-txt=bold]'); await sleep(400);
+  const o = await page.evaluate(() => window.__modupdf.S.docs[0].st.pages[0].overlays.find(x => x.type === 'text'));
+  assert.deepStrictEqual([o.fontSizePt, o.color, o.bold], [24, '#c4141b', true]);
 }));
 
 module.exports = T;

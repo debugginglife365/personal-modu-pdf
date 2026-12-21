@@ -1,6 +1,7 @@
 // 모두의 PDF 화면 진입점: 전체 그리기, 동작 연결, 파일 끌어놓기, 시작
+import { insertInspector } from './insert.js';
 import { $, $$, esc, clamp, num, baseName, isImagePath, isPdfPath, debounce } from './util.js';
-import { S, D, hooks, vis, curIndex, curPage, shownDocs, isDirty, setCur, pageById } from './state.js';
+import { S, D, hooks, vis, curIndex, curPage, shownDocs, isDirty, setCur, pageById, isPut } from './state.js';
 import { inv, listen } from './api.js';
 import { ic, B } from './icons.js';
 import { toast, undoToast, pruneToasts, hideTip, initTips, initModal, openDlg, closeDlg, showMenu, closeMenu, dlgOpen, errorDlg } from './kit.js';
@@ -8,7 +9,7 @@ import { track, hasGesture } from './gesture.js';
 import { V, renderViewer, gotoPage, syncCur, onScroll, resizeBoxes, getView, setView, repaintFind, scrollToHit, refreshActive, pageEls } from './viewer.js';
 import { renderOrganize, setSel, organizeDown, nearest, insLine } from './organize.js';
 import { renderSide } from './sidebar.js';
-import { editDown, selectObj, delObj, dupObj, everyPage, placeVisible } from './edit.js';
+import { editDown, selectObj, delObj, dupObj, everyPage, placeVisible, armText, armPlace, mk } from './edit.js';
 import { maskInspector, autoFind, wordFind, candToggle, candSet, candCancel, applyCands, clearPageMasks, setMaskColor } from './mask.js';
 import { signInspector, loadVault, vaultDown, vaultDel, vaultClear, dlgSign, vaultActivate } from './sign.js';
 import { toolsHTML, bindTools, runTool } from './tools.js';
@@ -34,14 +35,15 @@ function renderTitle() {
 }
 function renderToolbar() {
   const d = D(), m = S.mode, no = !d;
-  const modes = [['viewer', '보기', 'F5'], ['organize', '페이지 정리', 'F6'], ['mask', '가리기', 'F7'], ['sign', '서명·도장', 'F8']];
+  const modes = [['viewer', '보기', 'F5'], ['organize', '페이지 정리', 'F6'], ['mask', '마스킹', 'F7'], ['sign', '서명·도장', 'F8'], ['insert', '삽입', 'F9']];
   let ctx = '';
   if (m === 'viewer') ctx = B('toolSelect', { i: 'cursor', tip: '글자 선택 (V)', c: S.tool === 'select' ? 'on' : 'ghost', dis: no, pressed: S.tool === 'select' }) + B('toolHand', { i: 'hand', tip: '손도구: 끌어서 이동 (H, 누르는 동안 Space)', c: S.tool === 'hand' ? 'on' : 'ghost', dis: no, pressed: S.tool === 'hand' }) + '<span class="vr"></span>' + B('rotL', { i: 'rl', tip: '왼쪽으로 회전 (Shift+R)', dis: no }) + B('rotR', { i: 'rr', tip: '오른쪽으로 회전 (R)', dis: no }) + B('find', { i: 'search', tip: '본문 검색 (Ctrl+F)', dis: no }) + B('fullscreen', { i: 'full', tip: '전체 화면 (F11)', dis: no });
   if (m === 'organize') { const n = d?.sel.size; ctx = B('rotL', { i: 'rl', tip: '선택 쪽 왼쪽 회전 (Shift+R)', dis: !n }) + B('rotR', { i: 'rr', tip: '선택 쪽 오른쪽 회전 (R)', dis: !n }) + B('dup', { i: 'copy', tip: '복제 (Ctrl+D)', dis: !n }) + B('del', { i: 'trash', tip: '삭제 (Delete)', dis: !n }); }
-  if (m === 'mask' || m === 'sign') ctx = B('rotR', { i: 'rr', tip: '이 쪽 회전 (R)', dis: no }) + B('find', { i: 'search', tip: '본문 검색 (Ctrl+F)', dis: no });
+  if (m === 'mask' || isPut(m)) ctx = B('rotR', { i: 'rr', tip: '이 쪽 회전 (R)', dis: no }) + B('find', { i: 'search', tip: '본문 검색 (Ctrl+F)', dis: no });
+  $('#tool').classList.toggle('nodoc', !d);
   $('#tool').innerHTML = `${B('tools', { i: 'grid', t: '모든 도구', c: m === 'tools' ? 'on' : 'ghost', tip: '기능 전체 보기와 검색', pressed: m === 'tools' })}<span class="vr"></span><div class="seg" role="group" aria-label="화면 모드">${modes.map(x => `<button class="${m === x[0] && d ? 'on' : ''}" data-act="mode" data-arg="${x[0]}" aria-pressed="${m === x[0] && !!d}" data-tip="${x[1]} (${x[2]})"${no ? ' disabled' : ''}><span>${x[1]}</span></button>`).join('')}</div>
   <span class="vr"></span>${B('undo', { i: 'undo', tip: '되돌리기 (Ctrl+Z)', dis: !d?.st.canUndo })}${B('redo', { i: 'redo', tip: '다시 실행 (Ctrl+Y)', dis: !d?.st.canRedo })}<span class="vr"></span>${ctx}<span class="sp"></span>
-  ${B('dlgMerge', { i: 'merge', t: '합치기', tip: '여러 파일 합치기' })}${B('dlgSplit', { i: 'split', t: '나누기', tip: '파일 나누기', dis: no })}${B('moreMenu', { i: 'tools', tip: '더 보기: 이미지 변환, 인쇄 등' })}
+  ${B('ocr', { i: 'ocr', t: 'OCR', tip: '글자 인식: 스캔본을 검색할 수 있게', dis: no })}${B('print', { i: 'print', t: '인쇄', tip: '인쇄 (Ctrl+P)', dis: no })}<span class="vr"></span>${B('dlgMerge', { i: 'merge', t: '합치기', tip: '여러 파일 합치기' })}${B('dlgSplit', { i: 'split', t: '나누기', tip: '파일 나누기', dis: no })}${B('moreMenu', { i: 'tools', tip: '더 보기: 이미지 변환, 인쇄 등' })}
   ${B('save', { i: 'save', t: '저장', c: 'pri', tip: '새 파일로 저장 (Ctrl+S)', dis: no })}`;
 }
 
@@ -60,7 +62,7 @@ function renderInsp() {
   el.style.display = show ? '' : 'none';
   if (!show) { el.innerHTML = ''; return; }
   const top = el.scrollTop;
-  el.innerHTML = S.mode === 'organize' ? organizeInspector(d) : S.mode === 'mask' ? maskInspector(d) : signInspector(d);
+  el.innerHTML = S.mode === 'organize' ? organizeInspector(d) : S.mode === 'mask' ? maskInspector(d) : S.mode === 'sign' ? signInspector(d) : insertInspector(d);
   el.scrollTop = top;
 }
 
@@ -69,7 +71,7 @@ let stageKey = '';
 function homeHTML() {
   const pv = privacy(), rec = S.settings.recentFiles || [];
   return `<div class="home"><div class="dz"><h2>PDF나 그림 파일을 여기에 끌어다 놓으세요</h2><p class="sub">${pv.warn ? pv.short + ' · OCR 실행 때만 확인 후 전송' : '파일은 이 PC 안에서만 처리합니다'}</p>${B('openFile', { i: 'open', t: '파일 열기', c: 'pri' })}</div>
-  <div class="quick">${B('dlgMerge', { i: 'merge', t: '파일 합치기', c: '' })}${B('pickSplit', { i: 'split', t: '파일 나누기', c: '' })}${B('pickMask', { i: 'shield', t: '개인정보 가리기', c: '' })}${B('dlgImg2Pdf', { i: 'img', t: '그림을 PDF로', c: '' })}</div>
+  <div class="quick">${B('dlgMerge', { i: 'merge', t: '파일 합치기', c: '' })}${B('pickSplit', { i: 'split', t: '파일 나누기', c: '' })}${B('pickMask', { i: 'shield', t: '개인정보 마스킹', c: '' })}${B('dlgImg2Pdf', { i: 'img', t: '그림을 PDF로', c: '' })}</div>
   <h4 style="margin:6px 4px">최근 파일</h4><div class="list">${rec.length ? rec.map((r, i) => `<div class="item" data-act="recent" data-arg="${i}" tabindex="0" role="button">${ic('open')}<b>${esc(baseName(r))}</b><span class="sp"></span></div>`).join('') : '<div class="item sub">최근 파일이 없습니다</div>'}</div>
   ${rec.length ? `<div style="text-align:right;margin-top:6px">${B('clearRecent', { t: '최근 목록 지우기' })}</div>` : ''}</div>`;
 }
@@ -78,7 +80,7 @@ function renderStage() {
   const key = (d ? d.id : 0) + ':' + (S.mode === 'organize' ? 'o' : S.mode === 'tools' ? 't' : 'v'), same = key === stageKey;
   const top = same ? st.scrollTop : 0, left = same ? st.scrollLeft : 0;
   stageKey = key;
-  st.classList.toggle('hand', S.mode === 'viewer' && (S.tool === 'hand' || S.space)); st.classList.toggle('editing', S.mode === 'mask' || S.mode === 'sign');
+  st.classList.toggle('hand', S.mode === 'viewer' && (S.tool === 'hand' || S.space)); st.classList.toggle('editing', S.mode === 'mask' || isPut());
   if (S.mode === 'tools') { st.innerHTML = toolsHTML(); bindTools(); return; }
   if (!d) { st.innerHTML = homeHTML(); return; }
   if (!vis(d).length) { st.innerHTML = `<div class="home"><div class="dz"><h2>모든 쪽을 삭제했습니다</h2><p>Ctrl+Z로 되돌리거나 파일을 끌어다 놓으세요.</p>${B('undo', { t: '되돌리기', c: 'pri' })}</div></div>`; return; }
@@ -90,7 +92,7 @@ function renderStatus() {
   const d = D(), org = S.mode === 'organize', el = $('#status');
   if (S.mode === 'tools') { el.innerHTML = `${B('toolsBack', { t: '돌아가기 (Esc)' })}<span id="msg" class="sub">카드를 눌러 시작하세요</span>`; return; }
   if (!d) { el.innerHTML = `<span class="sub">모두의 PDF ${esc(S.info.version)} · 무료</span><span id="msg" class="sub">F1을 누르면 단축키를 볼 수 있습니다</span><span class="sub" id="autochk">${S.settings.checkUpdatesOnStart ? '시작할 때 새 버전 확인 켜짐' : '시작할 때 새 버전 확인 꺼짐'}</span>`; return; }
-  const hints = { viewer: 'Ctrl+휠: 확대·축소', organize: '끌어서 순서 변경 · 빈 곳에서 끌면 범위 선택 · Delete 삭제', mask: '끌어서 가리기 · Delete 지우기 · 방향키 이동', sign: '보관함에서 끌어다 놓기' };
+  const hints = { viewer: 'Ctrl+휠: 확대·축소', organize: '끌어서 순서 변경 · 빈 곳에서 끌면 범위 선택 · Delete 삭제', mask: '끌어서 가리기 · Delete 지우기 · 방향키 이동', sign: '보관함에서 끌어다 놓기', insert: '오른쪽에서 고르고 쪽을 클릭 · Delete 지우기 · 방향키 이동' };
   const n = vis(d).length;
   el.innerHTML = org ? `<span>${num(n)}쪽 · 선택 ${num(d.sel.size)}쪽</span><span id="msg" class="sub">${hints.organize}</span><span class="sub">크기</span><input type="range" id="tsize" min="80" max="220" value="${S.thumb}" aria-label="썸네일 크기" style="width:110px">`
     : `${B('side', { i: 'panel', tip: '왼쪽 패널 (F4)', c: S.side ? 'on' : 'ghost', pressed: S.side })}${B('prevPage', { i: 'up', tip: '이전 쪽 (PageUp)' })}<input type="text" id="pageno" inputmode="numeric" value="${curIndex(d) + 1}" aria-label="쪽 번호" data-tip="쪽 번호를 입력하고 Enter (Ctrl+G)"><span>/ ${num(n)}</span>${B('nextPage', { i: 'down', tip: '다음 쪽 (PageDown)' })}
@@ -155,7 +157,7 @@ function setMode(m) {
   if (S.mode === 'tools') S.mode = S.prevMode || 'viewer';
   const was = S.mode; S.mode = m; S.sel = null; if (m !== 'mask') d.cands = null;
   if (m === 'organize') { closeFind(); const c = curPage(d); if (!d.sel.size && c) { d.sel = new Set([c.id]); d.focus = d.anchor = c.id; } }
-  if (m === 'sign' || m === 'mask') loadVault().then(() => { if (S.mode === 'sign') renderInsp(); });
+  if (isPut(m) || m === 'mask') loadVault().then(() => { if (S.mode === 'sign') renderInsp(); });
   render();
   if (m !== 'organize') { if (view && was !== 'organize') { setView(view); syncCur(); } else gotoPage(curIndex(d), true); }
   $('#stage').focus({ preventScroll: true });
@@ -207,7 +209,7 @@ function contextFor(x, y, el) {
     return true;
   }
   const obj = el.closest('.obj'), ob = obj?.closest('.pbox');
-  if (obj && ob && (S.mode === 'mask' || S.mode === 'sign')) {
+  if (obj && ob && (S.mode === 'mask' || isPut())) {
     const pg = pageById(d, +ob.dataset.page), ov = pg?.overlays.find(o => o.id === +obj.dataset.obj);
     if (ov && ((S.mode === 'mask') === (ov.type === 'mask'))) {
       selectObj({ docId: d.id, pageId: pg.id, id: ov.id });
@@ -235,8 +237,8 @@ const A = {
   fullscreen, exitFs, side: () => { S.side = !S.side; render(); }, sideTab: t => { S.sideTab = t; renderSide(); syncCur(); },
   prevPage: () => gotoPage(curIndex(D()) - 1), nextPage: () => gotoPage(curIndex(D()) + 1),
   zoomIn: () => setZoom(S.zoom * 1.2), zoomOut: () => setZoom(S.zoom / 1.2), zoom100: () => setZoom(1), fitW: () => setFit('width'), fitP: () => setFit('page'), zoomKey,
-  dlgMerge, dlgSplit: () => dlgSplit(), dlgImg2Pdf: () => dlgImg2Pdf(), dlgPdf2Img, print: dlgPrint, dlgSign, help: dlgHelp, settings: dlgSettings, toggleTheme, save: () => dlgSave(),
-  moreMenu: (a, btn) => { const r = btn.getBoundingClientRect(), no = !D(); showMenu(r.right - 230, r.bottom + 4, [['그림을 PDF로…', () => dlgImg2Pdf()], ['PDF를 그림으로…', dlgPdf2Img, '', no], ['인쇄…', dlgPrint, 'Ctrl+P', no], ['글자 인식(OCR)…', dlgOcr, '', no], null, ['파일 열기…', openFile, 'Ctrl+O'], ['단축키 도움말', dlgHelp, 'F1'], ['설정…', dlgSettings]]); },
+  dlgMerge, dlgSplit: () => dlgSplit(), dlgImg2Pdf: () => dlgImg2Pdf(), dlgPdf2Img, print: dlgPrint, ocr: () => { if (D()) dlgOcr(); }, dlgSign, help: dlgHelp, settings: dlgSettings, toggleTheme, addText: () => { if (!D()) return; setMode('insert'); armText(); }, addMark: k => { if (!D()) return; armPlace(mk[k](), { highlight: '형광펜', date: '오늘 날짜', check: '체크 표시' }[k]); }, save: () => dlgSave(),
+  moreMenu: (a, btn) => { const r = btn.getBoundingClientRect(), no = !D(); showMenu(r.right - 230, r.bottom + 4, [['그림을 PDF로…', () => dlgImg2Pdf()], ['PDF를 그림으로…', dlgPdf2Img, '', no], null, ['파일 열기…', openFile, 'Ctrl+O'], ['단축키 도움말', dlgHelp, 'F1'], ['설정…', dlgSettings]]); },
   selAll: () => setSel(vis(D()).map(p => p.id)), selNone: () => setSel([]), selOdd: () => setSel(vis(D()).filter((_, i) => i % 2 === 0).map(p => p.id)), selEven: () => setSel(vis(D()).filter((_, i) => i % 2 === 1).map(p => p.id)),
   dup: dupPages, del: () => delPages(), addHere, blank: insertBlank, reverse: reversePages,
   extract: () => { const d = D(); if (d?.sel.size) extractPages(d, [...d.sel]); },
@@ -276,7 +278,7 @@ document.addEventListener('pointerdown', e => {
   else if (S.mode === 'viewer' && (S.tool === 'hand' || S.space)) {
     e.preventDefault(); const x = e.clientX, y = e.clientY, l = st.scrollLeft, t = st.scrollTop; st.classList.add('grabbing');
     track(ev => { st.scrollLeft = l - (ev.clientX - x); st.scrollTop = t - (ev.clientY - y); }, () => st.classList.remove('grabbing'), () => st.classList.remove('grabbing'));
-  } else if (S.mode === 'mask' || S.mode === 'sign') { const r = st.getBoundingClientRect(); if (e.clientX < r.left + st.clientWidth) editDown(e); }
+  } else if (S.mode === 'mask' || isPut()) { const r = st.getBoundingClientRect(); if (e.clientX < r.left + st.clientWidth) editDown(e); }
 });
 document.addEventListener('dblclick', e => { const c = e.target.closest('.card'); if (c && S.mode === 'organize') openInViewer(+c.dataset.card); });
 document.addEventListener('contextmenu', e => { if (e.target.closest('input,textarea')) return; e.preventDefault(); if (!dlgOpen()) contextFor(e.clientX, e.clientY, e.target); });

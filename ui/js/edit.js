@@ -1,6 +1,6 @@
 // 가림상자·서명·글자 등 쪽 위 오브젝트: 만들기·선택·이동·크기·지우기·반복·글자 고치기
 import { $, $$, clamp, esc, todayText } from './util.js';
-import { S, D, hooks, vis, pageById, findOverlay, setCur } from './state.js';
+import { S, D, hooks, vis, pageById, findOverlay, setCur, isPut } from './state.js';
 import { inv, errText } from './api.js';
 import { toast, undoToast, openDlg, closeDlg } from './kit.js';
 import { track } from './gesture.js';
@@ -45,7 +45,7 @@ export function editDown(e) {
   if (placing && !h) { const pl = placing; cancelPlace(); placeOverlay(d, p, u0, v0, pl.build); return; }
   const ov = objEl ? p.overlays.find(o => o.id === +objEl.dataset.obj) : null;
   if (ov && usable(ov.type)) {
-    if (!h && S.mode === 'sign' && lastDown.id === ov.id && e.timeStamp - lastDown.t < 450 && ov.type === 'text') { lastDown = {}; dlgEditText({ docId: d.id, pageId: p.id, id: ov.id }); return; }
+    if (!h && isPut() && lastDown.id === ov.id && e.timeStamp - lastDown.t < 450 && ov.type === 'text') { lastDown = {}; dlgEditText({ docId: d.id, pageId: p.id, id: ov.id }); return; }
     lastDown = { id: ov.id, t: e.timeStamp };
     selectObj({ docId: d.id, pageId: p.id, id: ov.id });
     const start = { ...ov.rect }, startFont = ov.fontSizePt, dir = h?.dataset.h;
@@ -151,6 +151,16 @@ export function dlgEditText(sel) {
   });
 }
 
+/** 선택한 글자의 크기·색·굵기를 바꾼다. 다음에 넣는 글자에도 같은 모양을 쓴다 */
+const textStyle = { fontSizePt: 14, color: '#000000', bold: false };
+export async function setTextStyle(patch) {
+  const f = findOverlay(); if (!f || f.o.type !== 'text') return;
+  Object.assign(textStyle, patch);
+  const o = { ...f.o, ...patch }, m = measureText(f.p, o);
+  o.rect = { x: clamp(o.rect.x, 0, 1 - m.w), y: clamp(o.rect.y, 0, 1 - m.h), w: m.w, h: m.h };
+  await commit(f.d, f.p, o);
+}
+
 /* ---------- 놓을 곳 고르기(배치 모드) ---------- */
 let placing = null;
 export const isPlacing = () => !!placing;
@@ -172,10 +182,31 @@ export function cancelPlace() { if (!placing) return; placing = null; document.b
 export async function placeArmedHere() { const pl = placing; if (!pl) return; cancelPlace(); await placeVisible(pl.build); }
 
 /* ---------- 넣기 ---------- */
+/* ---------- 클릭한 자리에서 바로 타이핑 ---------- */
+let lastPoint = { x: innerWidth / 2, y: innerHeight / 2 };
+addEventListener('pointerdown', e => { if (e.target.id !== 'typein') lastPoint = { x: e.clientX, y: e.clientY }; }, true);
+function typeAt(p) {
+  document.getElementById('typein')?.blur();
+  const i = document.createElement('input');
+  i.id = 'typein'; i.type = 'text'; i.placeholder = '글자를 입력하고 Enter'; i.setAttribute('aria-label', '넣을 글자'); i.autocomplete = 'off';
+  i.style.left = `${Math.max(4, Math.min(lastPoint.x, innerWidth - 270))}px`; i.style.top = `${Math.max(4, lastPoint.y - 16)}px`;
+  document.body.append(i);
+  return new Promise(resolve => {
+    let done = false;
+    const end = keep => { if (done) return; done = true; const t = i.value.trim(); i.remove(); if (!keep || !t) return resolve(null); const ov = mk.text(t, 'text')(p); ov.fromStart = true; resolve(ov); };
+    i.addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
+    setTimeout(() => { i.focus(); i.addEventListener('blur', () => end(true)); }, 60);
+  });
+}
+/** 툴바의 "글자 입력": 쪽을 클릭하면 그 자리에서 타이핑한다 */
+export const armText = () => armPlace(typeAt, '글자 입력');
+
 /** (u,v)=보이는 쪽 안 위치(0~1) 가운데로 오브젝트를 만든다. spec: {kind, ...} -> Overlay */
 export async function placeOverlay(d, p, u, v, build) {
   const ov = await build(p); if (!ov) return null;
-  const [cx, cy] = viewToBase(p, u, v), r = ov.rect;
+  let [cx, cy] = viewToBase(p, u, v); const r = ov.rect;
+  // 타이핑한 글자는 클릭한 곳에서 시작한다(회전하지 않은 쪽). 그 밖에는 클릭한 곳이 가운데
+  if (ov.fromStart) { const [ex, ey] = viewToBase(p, 1, 0); if (Math.abs(ex - 1) < .001 && Math.abs(ey) < .001) cx += r.w / 2; delete ov.fromStart; }
   let x = clamp(cx - r.w / 2, 0, 1 - r.w), y = clamp(cy - r.h / 2, 0, 1 - r.h);
   while (p.overlays.some(o => o.type === ov.type && Math.abs(o.rect.x - x) < .01 && Math.abs(o.rect.y - y) < .01) && y + .03 < 1 - r.h) { y += .03; x = clamp(x + .03, 0, 1 - r.w); }
   ov.rect = { x, y, w: r.w, h: r.h };
@@ -194,6 +225,6 @@ export const mk = {
   image: (imageId, wPx, hPx, kind, wNorm) => p => ({ type: 'image', rect: { x: 0, y: 0, w: wNorm, h: wNorm * (p.wPt / p.hPt) * (hPx / wPx) }, imageId, opacity: 1, kind }),
   date: () => p => { const o = { type: 'text', text: todayText(), fontSizePt: 12, color: '#000000', bold: false, align: 'left', kind: 'date', rect: { x: 0, y: 0, w: .1, h: .02 } }; const m = measureText(p, o); o.rect = { x: 0, y: 0, ...m }; return o; },
   check: () => p => ({ type: 'check', color: '#000000', rect: { x: 0, y: 0, w: .04, h: .04 * (p.wPt / p.hPt) } }),
-  text: (text, kind) => p => { const o = { type: 'text', text, fontSizePt: 14, color: '#000000', bold: false, align: 'left', kind, rect: { x: 0, y: 0, w: .1, h: .02 } }; const m = measureText(p, o); o.rect = { x: 0, y: 0, ...m }; return o; },
+  text: (text, kind) => p => { const o = { type: 'text', text, ...textStyle, align: 'left', kind, rect: { x: 0, y: 0, w: .1, h: .02 } }; const m = measureText(p, o); o.rect = { x: 0, y: 0, ...m }; return o; },
   highlight: () => () => ({ type: 'highlight', color: '#ffe600', opacity: .4, rect: { x: 0, y: 0, w: .4, h: .026 } }),
 };
