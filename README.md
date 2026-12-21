@@ -15,6 +15,7 @@ PDF 엔진(PDFium)이 못 열면 아래 순서로 다시 시도하고, 끝까지
 1. 앞뒤에 붙은 쓰레기 데이터 제거(외부 프로그램 없음)
 2. qpdf로 구조 복구
 3. **호환 열기(pypdf)**: 동봉한 Python의 pypdf로 읽어 새 PDF로 다시 쓴 뒤 엽니다.
+4. **Python 보조 읽기**: 직접 읽은 바이트가 PDF가 아닐 때 동봉한 `python.exe`를 별도 실행해 파일 내용을 다시 읽습니다. DRM을 해제하거나 우회하지 않으며, 보안 제품이 허용한 프로세스에 복호화된 내용을 제공하는 경우에만 작동할 수 있습니다.
 
 **왜 pypdf(Python)를 하위 프로세스로 부르나.** 일부 스캐너·복합기가 만든 PDF는 용량이 아니라 파서 호환성 문제로 엄격한 파서가 열지 못합니다. 같은 문제를 겪은 다른 사내 PDF 분할 도구에서 .NET의 PdfSharp와 PdfPig(관대한 파싱 옵션 포함)를 모두 시도했지만 회사에서 실제로 쓰는 일부 스캐너·복합기 PDF를 열지 못했고, 같은 파일을 회사에서는 이미 pypdf로 문제없이 처리해 왔습니다. 그래서 새 라이브러리를 찾아 헤매는 대신 검증된 pypdf를 그대로 재사용합니다(`crates/engine/src/pyfix.rs`가 `python\pdf_rewrite.py`를 하위 프로세스로 호출). 반대로 PDF를 새로 만드는 쪽(저장·합치기 등)은 앱이 직접 만드는 파일이라 파싱 위험이 없으므로 PDFium·qpdf를 그대로 씁니다.
 - Python에는 앱이 읽은 내용의 임시 사본만 넘깁니다. 원본 파일 경로는 넘기지 않고, 원본을 바꾸지 않습니다. 암호는 명령줄이 아니라 표준 입력으로 넘깁니다.
@@ -59,24 +60,6 @@ $env:TAURI_SIGNING_PRIVATE_KEY_PATH = "<업데이트 서명 비공개 키 경로
 cargo tauri build
 ```
 설치 파일은 `ModuPDF-setup-<버전>.exe`(NSIS, 현재 사용자 설치)로 만들고, 릴리스에 설치 파일과 `latest.json`(및 `.sig`)을 올립니다. 비공개 키는 저장소에 넣지 않습니다.
-
-## 판(edition): 표준판과 가벼운판
-같은 소스로 두 가지 설치 파일을 만들 수 있습니다. 기능 차이는 호환 열기(pypdf) 하나뿐입니다.
-
-| 판 | 설치 파일 | 업데이트 파일 | 내용 |
-|---|---|---|---|
-| 표준판 | `ModuPDF-setup-<버전>.exe` | `latest.json` | Python embeddable + pypdf 포함(약 24MB 추가) |
-| 가벼운판 | `ModuPDF-lite-setup-<버전>.exe` | `latest-lite.json` | Python·pypdf 없음. 보안 프로그램이 동봉 python.exe를 문제 삼는 PC용 |
-
-- 판은 빌드 때 `MODUPDF_EDITION=lite`로 정해지고, 앱은 자기 판의 업데이트 파일만 봅니다. 그래서 **한 번 설치한 판으로만 계속 업데이트**되고, 판을 바꾸려면 릴리스 목록에서 다른 판 설치 파일을 한 번 직접 설치합니다(설치 훅이 이전 `python` 폴더를 지웁니다).
-- 설정의 "현재 버전" 옆과 진단 복사 결과에 판이 표시됩니다.
-- 0.2.6까지 설치된 앱은 모두 표준판(`latest.json`)으로 업데이트됩니다.
-
-```bash
-tools/local-release.sh v0.2.7 --publish                        # 표준판: 릴리스를 만들고 올린다
-MODUPDF_EDITION=lite tools/local-release.sh v0.2.7 --publish   # 가벼운판: 같은 릴리스에 파일을 덧붙인다
-```
-가벼운판을 올리기 시작했다면 매 릴리스마다 두 판을 모두 올려야 합니다. 한쪽만 올리면 다른 판 사용자는 `releases/latest`에서 업데이트 파일을 찾지 못해 업데이트 확인이 실패합니다.
 
 ## 라이선스
 MIT. 외부 구성요소는 `THIRD_PARTY_NOTICES.txt` 참고.

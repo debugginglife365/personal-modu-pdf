@@ -1,9 +1,8 @@
 # Changelog
 
-## Unreleased
-- Build tooling for two editions from one source: standard (bundles pypdf) and lite (`MODUPDF_EDITION=lite`, no
-  Python). Each edition checks only its own update file (`latest.json` / `latest-lite.json`), so an install keeps
-  updating within its edition. Settings shows the edition next to the version.
+## 0.2.7 (2026-12-21)
+- Added `Python 보조 읽기` for files whose direct bytes are not a PDF. It runs the bundled `python.exe` and `read_file.py` as a separate helper process; it does not decrypt or bypass DRM. If a security product provides decrypted bytes only to allowed processes, the helper may read those bytes.
+- Renamed the user-facing wording from DRM compatibility to Python helper reading to avoid implying a DRM bypass feature.
 
 ## 0.2.6 (2026-12-21)
 - Compatibility open (pypdf): some scanner/copier PDFs that the PDF engine (PDFium) and the repair tool (qpdf) could

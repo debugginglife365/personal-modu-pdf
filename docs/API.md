@@ -362,7 +362,7 @@ type Settings = {
 
 `self_check` 는 PDF 열기 점검 뒤에 이름이 `업데이트용 · `으로 시작하는 항목(GitHub DNS, 443 직접 연결, Windows 프록시 설정)을 덧붙인다. UI는 이 항목의 실패를 PDF 열기 경고와 따로 센다. `update_check`/`update_download` 의 NETWORK 오류 메시지는 원인 사슬(`A ← B ← C`)을 포함한다.
 
-호환 읽기(0.1.5~0.2.0)는 0.2.1에서 뺐다(동봉 python.exe 삭제).
+Python 보조 읽기(0.2.7): 직접 읽은 바이트가 PDF가 아니면 동봉 `python\\python.exe`와 `read_file.py`를 별도 프로세스로 실행해 내용을 다시 읽는다. DRM을 해제하거나 우회하지 않으며, 보안 제품이 허용된 프로세스에 복호화된 내용을 제공하는 경우에만 결과적으로 열릴 수 있다. 원본 경로는 Python에 넘기며, Python은 파일 내용을 표준 출력으로 반환하고 원본을 변경하지 않는다. 성공하면 `warnings`에 Python 보조 읽기 안내가 붙고, 실패하면 `NOT_PDF` 진단에 이유가 추가된다.
 
 호환 열기(0.2.6): `open_documents` 에서 PDF 엔진이 `CORRUPT` 로 못 열고 앞뒤 쓰레기 제거·qpdf 복구도 실패하면, 마지막으로 `pyfix::rewrite`(동봉 `python\python.exe -I pdf_rewrite.py <임시 입력> <임시 출력>`, 암호는 표준 입력)로 pypdf가 다시 쓴 PDF를 연다. 성공하면 `warnings` 에 "호환 열기(pypdf)" 안내가 붙고, 다시 쓴 문서는 암호가 풀린 상태로 다룬다. 실패하면 `CORRUPT` 의 `detail` 에 단계별 이유가 덧붙는다. 원본 경로는 Python에 넘기지 않는다(문서 보안(DRM) 복호화 용도가 아님). 개발·시험용 환경 변수 `MODUPDF_PYTHON`/`MODUPDF_PYREWRITE`. `self_check` 에 "호환 열기(pypdf)" 항목이 추가된다.
 

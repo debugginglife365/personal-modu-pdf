@@ -36,6 +36,7 @@ if [ "$OS" = win ]; then
   unzip -q -o "$tmp/python.zip" -d resources/python
   unzip -q -o "$tmp/pypdf.whl" 'pypdf/*' -d resources/python   # ._pth의 "."(python.exe 폴더)에서 import된다
   cp tools/pyembed/pdf_rewrite.py resources/python/pdf_rewrite.py
+  cp tools/pyembed/read_file.py resources/python/read_file.py
   mkdir -p resources/licenses
   unzip -p "$tmp/pypdf.whl" "pypdf-${PYPDF_VER}.dist-info/licenses/LICENSE" > resources/licenses/pypdf-LICENSE 2>/dev/null \
     || unzip -p "$tmp/pypdf.whl" "pypdf-${PYPDF_VER}.dist-info/LICENSE" > resources/licenses/pypdf-LICENSE 2>/dev/null || true

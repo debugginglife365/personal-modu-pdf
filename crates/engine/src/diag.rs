@@ -190,12 +190,25 @@ pub fn self_check(data_dir: Option<&Path>) -> Vec<CheckItem> {
     }
     // 호환 열기(pypdf): PDF 엔진과 qpdf가 모두 못 여는 스캐너·복합기 PDF를 위한 마지막 단계
     match crate::pyfix::find() {
-        None if crate::pyfix::lite_edition() => v.push(item("호환 열기(pypdf)", true, "가벼운판이라 들어 있지 않습니다(일부 스캐너 PDF는 표준판에서 열립니다)")),
         None => v.push(item("호환 열기(pypdf) 위치", false, "설치 폴더에서 찾지 못했습니다(일부 스캐너 PDF용 보조 수단이라 없어도 일반 PDF는 열립니다)")),
         Some((py, _)) => match crate::pyfix::version() {
             Ok(ver) => v.push(item("호환 열기(pypdf) 실행", true, format!("{ver} · {}", py.display()))),
             Err(e) => v.push(item("호환 열기(pypdf) 실행", false, format!("{} — {e}", py.display()))),
         },
+    }
+    // Python 보조 읽기: DRM을 해제하지 않으며, 허용된 프로세스에 제공된 바이트를 읽는 보조 수단
+    match crate::compat::find() {
+        None => v.push(item("Python 보조 읽기 위치", false, "설치 폴더에서 찾지 못했습니다(일반 PDF에는 필요하지 않음)")),
+        Some((py, _)) => {
+            let f = std::env::temp_dir().join(format!("modupdf-compat-check-{}.txt", std::process::id()));
+            let r = std::fs::write(&f, b"ok").map_err(|e| e.to_string()).and_then(|_| crate::compat::read_via_python(&f));
+            let _ = std::fs::remove_file(&f);
+            v.push(match r {
+                Ok(b) if b == b"ok" => item("Python 보조 읽기 실행", true, py.display().to_string()),
+                Ok(_) => item("Python 보조 읽기 실행", false, format!("{} — 읽은 내용이 다릅니다", py.display())),
+                Err(e) => item("Python 보조 읽기 실행", false, format!("{} — {e}", py.display())),
+            });
+        }
     }
     // 임시 폴더 쓰기
     let tmp = std::env::temp_dir();
