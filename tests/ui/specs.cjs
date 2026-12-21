@@ -573,4 +573,15 @@ test('51 일괄 처리: 파일을 넣고 작업을 고르면 batch_run으로 보
   // 파일을 끌어다 놓아도 바로 들어간다는 건 37번이 확인한다. 열기 암호는 값이 있어야 시작
 }));
 
+test('52 제목줄: 해·달 버튼은 테마만 바꾸고, 설정은 톱니바퀴로 따로 있다', async c => run(c, {}, async app => {
+  const { page } = app; const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  const t = page.locator('#title [data-act=toggleTheme]'); assert.strictEqual(await theme(), 'light'); assert.strictEqual(await t.getAttribute('aria-label'), '어두운 화면으로');
+  await t.click(); await sleep(200); assert.strictEqual(await theme(), 'dark'); assert.strictEqual(await t.getAttribute('aria-label'), '밝은 화면으로'); assert.strictEqual(await page.locator('#modal .dlg').count(), 0, '설정 창은 열리지 않는다');
+  assert.strictEqual((await calls(app, 'settings_set')).at(-1).args.settings.theme, 'dark');
+  await t.click(); await sleep(200); assert.strictEqual(await theme(), 'light');
+  await page.click('#title [data-act=settings]'); await page.waitForSelector('#themes'); await page.click('#themes [data-th=dark]'); await sleep(200);
+  assert.strictEqual(await t.getAttribute('aria-label'), '밝은 화면으로', '설정에서 바꿔도 버튼이 따라간다');
+  assert.notStrictEqual(await t.innerHTML(), await page.locator('#title [data-act=settings]').innerHTML());
+}));
+
 module.exports = T;

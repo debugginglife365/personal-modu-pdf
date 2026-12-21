@@ -15,7 +15,7 @@ import { toolsHTML, bindTools, runTool } from './tools.js';
 import { dlgMerge, dlgSplit, dlgImg2Pdf, dlgPdf2Img, dlgPrint, listDrop } from './convert.js';
 import { dlgSave, extractPages } from './save.js';
 import { dlgOcr, loadEngines } from './ocr.js';
-import { dlgSettings, dlgHelp, dlgReleases, applyTheme, privacy } from './settings.js';
+import { dlgSettings, dlgHelp, dlgReleases, applyTheme, toggleTheme, themeTip, privacy } from './settings.js';
 import { initUpdates, checkUpdate, renderUpdate, toggleUpdate, upNow, upLater, upRestart, titleLabel } from './update.js';
 import { initShortcuts } from './shortcuts.js';
 import { openPaths, pickAndOpen, openRecent, closeTab, undo, redo, rotate, delPages, dupPages, insertBlank, reversePages, insertFilesAt, addHere } from './docs.js';
@@ -30,7 +30,7 @@ function renderTitle() {
   ${B('openFile', { i: 'plus', tip: '파일 열기 (Ctrl+O)' })}<span class="sp"></span>
   ${up ? `<button class="pri upbtn" id="upbtn" data-act="showUpdate">${up}</button>` : ''}
   <span class="priv ${pv.warn ? 'warn' : ''}" id="priv" tabindex="0" data-tip="${esc(pv.long)}">${ic('shield')}<span>${pv.short}</span></span>
-  ${B('help', { i: 'help', tip: '단축키 도움말 (F1)' })}${B('settings', { i: 'gear', tip: '설정' })}`;
+  ${B('toggleTheme', { i: document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', tip: themeTip() })}${B('help', { i: 'help', tip: '단축키 도움말 (F1)' })}${B('settings', { i: 'gear', tip: '설정' })}`;
 }
 function renderToolbar() {
   const d = D(), m = S.mode, no = !d;
@@ -235,7 +235,7 @@ const A = {
   fullscreen, exitFs, side: () => { S.side = !S.side; render(); }, sideTab: t => { S.sideTab = t; renderSide(); syncCur(); },
   prevPage: () => gotoPage(curIndex(D()) - 1), nextPage: () => gotoPage(curIndex(D()) + 1),
   zoomIn: () => setZoom(S.zoom * 1.2), zoomOut: () => setZoom(S.zoom / 1.2), zoom100: () => setZoom(1), fitW: () => setFit('width'), fitP: () => setFit('page'), zoomKey,
-  dlgMerge, dlgSplit: () => dlgSplit(), dlgImg2Pdf: () => dlgImg2Pdf(), dlgPdf2Img, print: dlgPrint, dlgSign, help: dlgHelp, settings: dlgSettings, save: () => dlgSave(),
+  dlgMerge, dlgSplit: () => dlgSplit(), dlgImg2Pdf: () => dlgImg2Pdf(), dlgPdf2Img, print: dlgPrint, dlgSign, help: dlgHelp, settings: dlgSettings, toggleTheme, save: () => dlgSave(),
   moreMenu: (a, btn) => { const r = btn.getBoundingClientRect(), no = !D(); showMenu(r.right - 230, r.bottom + 4, [['그림을 PDF로…', () => dlgImg2Pdf()], ['PDF를 그림으로…', dlgPdf2Img, '', no], ['인쇄…', dlgPrint, 'Ctrl+P', no], ['글자 인식(OCR)…', dlgOcr, '', no], null, ['파일 열기…', openFile, 'Ctrl+O'], ['단축키 도움말', dlgHelp, 'F1'], ['설정…', dlgSettings]]); },
   selAll: () => setSel(vis(D()).map(p => p.id)), selNone: () => setSel([]), selOdd: () => setSel(vis(D()).filter((_, i) => i % 2 === 0).map(p => p.id)), selEven: () => setSel(vis(D()).filter((_, i) => i % 2 === 1).map(p => p.id)),
   dup: dupPages, del: () => delPages(), addHere, blank: insertBlank, reverse: reversePages,

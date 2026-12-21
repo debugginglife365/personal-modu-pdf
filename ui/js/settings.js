@@ -13,6 +13,13 @@ const mq = matchMedia('(prefers-color-scheme: dark)');
 export function applyTheme() {
   const t = S.settings.theme, dark = t === 'dark' || (t === 'system' && mq.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const b = document.querySelector('[data-act="toggleTheme"]');
+  if (b) { b.innerHTML = ic(dark ? 'sun' : 'moon'); b.dataset.tip = themeTip(); b.setAttribute('aria-label', themeTip()); }
+}
+export const themeTip = () => (document.documentElement.dataset.theme === 'dark' ? '밝은 화면으로' : '어두운 화면으로');
+export async function toggleTheme() {
+  S.settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(); await saveSettings();
 }
 mq.addEventListener('change', () => { if (S.settings.theme === 'system') applyTheme(); });
 export async function saveSettings() { try { S.settings = await inv('settings_set', { settings: S.settings }); } catch (e) { toast(errText(e)); } }
