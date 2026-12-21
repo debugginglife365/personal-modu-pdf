@@ -51,9 +51,9 @@ test('02 되돌리기 토스트는 그 작업·그 문서에만 유효', async c
 }));
 
 test('03 서명·날짜는 보이는 영역 가운데에 들어감', async c => run(c, {}, async app => {
-  const { page } = app; await openDoc(app); await page.keyboard.press('F8'); await sleep(300);
+  const { page } = app; await openDoc(app); await page.keyboard.press('F9'); await sleep(300);
   await page.evaluate(() => { const st = document.querySelector('#stage'); const b = document.querySelectorAll('.pbox')[1]; st.scrollTop = b.offsetTop - 200; }); await sleep(300);
-  await page.click('[data-vault="q-date"]'); await sleep(300); await page.keyboard.press('Enter'); await sleep(400);
+  await page.click('#insp [data-act=addMark][data-arg=date]'); await sleep(300); await page.keyboard.press('Enter'); await sleep(400);
   const r = await page.evaluate(() => {
     const d = window.__modupdf.S.docs[0], idx = d.st.pages.findIndex(p => p.overlays.length), o = document.querySelectorAll('.pbox')[idx].querySelector('.obj').getBoundingClientRect(), st = document.querySelector('#stage').getBoundingClientRect(), pb = document.querySelectorAll('.pbox')[idx].getBoundingClientRect();
     const t = Math.max(st.top, pb.top), b = Math.min(st.bottom, pb.bottom);
@@ -187,13 +187,13 @@ test('35 보기 화면 썸네일을 끌어 순서 변경, 끌기 뒤 클릭 이�
 }));
 
 test('36 글자·날짜는 클릭한 곳에 놓이고 Esc로 취소', async c => run(c, {}, async app => {
-  const { page } = app; await openDoc(app); await page.keyboard.press('F8'); await sleep(300);
-  await page.click('[data-vault="q-date"]'); await sleep(250);
+  const { page } = app; await openDoc(app); await page.keyboard.press('F9'); await sleep(300);
+  await page.click('#insp [data-act=addMark][data-arg=date]'); await sleep(250);
   assert.ok(await page.locator('#placehint').count() === 1 && await page.evaluate(() => document.body.classList.contains('placing')), '배치 모드 안내');
   await page.keyboard.press('Escape'); await sleep(150);
   assert.ok(await page.locator('#placehint').count() === 0, 'Esc로 취소');
   assert.strictEqual((await calls(app, 'overlay_add')).length, 0, '취소하면 아무것도 넣지 않음');
-  await page.click('[data-vault="q-date"]'); await sleep(250);
+  await page.click('#insp [data-act=addMark][data-arg=date]'); await sleep(250);
   const pb = await box(page, '.pbox >> nth=0'), tx = pb.x + pb.width * .25, ty = pb.y + Math.min(pb.height * .7, 300);   // 화면 안에 보이는 곳
   await page.mouse.click(tx, ty); await sleep(500);
   const o = await box(page, '.obj'); const cx = o.x + o.width / 2, cy = o.y + o.height / 2;
@@ -579,8 +579,10 @@ test('52 제목줄: 해·달 버튼은 테마만 바꾸고, 설정은 톱니바�
   await t.click(); await sleep(200); assert.strictEqual(await theme(), 'dark'); assert.strictEqual(await t.getAttribute('aria-label'), '밝은 화면으로'); assert.strictEqual(await page.locator('#modal .dlg').count(), 0, '설정 창은 열리지 않는다');
   assert.strictEqual((await calls(app, 'settings_set')).at(-1).args.settings.theme, 'dark');
   await t.click(); await sleep(200); assert.strictEqual(await theme(), 'light');
-  await page.click('#title [data-act=settings]'); await page.waitForSelector('#themes'); await page.click('#themes [data-th=dark]'); await sleep(200);
-  assert.strictEqual(await t.getAttribute('aria-label'), '밝은 화면으로', '설정에서 바꿔도 버튼이 따라간다');
+  await page.click('#title [data-act=settings]'); await page.waitForSelector('#sysTheme'); await page.click('#sysTheme'); await sleep(200);
+  assert.strictEqual((await calls(app, 'settings_set')).at(-1).args.settings.theme, 'system'); await page.click('#sysTheme'); await sleep(200);
+  assert.strictEqual((await calls(app, 'settings_set')).at(-1).args.settings.theme, 'light'); await page.keyboard.press('Escape'); await t.click(); await sleep(200);
+  assert.strictEqual(await t.getAttribute('aria-label'), '밝은 화면으로', '설정 창을 다녀와도 버튼이 따라간다');
   assert.notStrictEqual(await t.innerHTML(), await page.locator('#title [data-act=settings]').innerHTML());
 }));
 

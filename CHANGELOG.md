@@ -7,6 +7,8 @@
 - The masking tab is now called "마스킹" (was "가리기").
 - Print and OCR moved out of the "⋯" menu into the toolbar.
 - The start screen no longer shows a row of disabled buttons.
+- Removed duplicates: date/check marks live in "Insert" only, the second "split" button in page organize is gone, and
+  settings now has a single "follow Windows theme" switch (light/dark is the sun/moon button).
 - Fixed: the Save button could be cut off in a narrow window.
 
 ## 0.2.3 (2026-12-21)

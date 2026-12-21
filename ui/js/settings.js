@@ -46,7 +46,7 @@ export async function dlgSettings() {
   const st = S.settings, vn = S.vault.items.length;
   openDlg({
     title: '설정', sm: 1,
-    body: `<h4 style="margin:4px 0 8px">테마</h4><div class="seg" id="themes">${[['system', '시스템'], ['light', '밝게'], ['dark', '어둡게']].map(x => `<button style="flex:1" data-th="${x[0]}" aria-pressed="${st.theme === x[0]}" class="${st.theme === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
+    body: `<button class="tg ${st.theme === 'system' ? 'on' : ''}" id="sysTheme" aria-pressed="${st.theme === 'system'}"><span>화면 밝기를 Windows 설정에 맞추기<small>끄면 위쪽의 해·달 버튼으로 고릅니다</small></span></button>
     <h4 style="margin:11px 0 6px">업데이트</h4><button class="tg ${st.checkUpdatesOnStart ? 'on' : ''}" id="au" aria-pressed="${st.checkUpdatesOnStart}"><span>시작할 때 새 버전 확인<small>${st.checkUpdatesOnStart ? '켜짐' : '꺼짐'} · 설치는 항상 버튼을 눌러야 합니다</small></span></button>
     <div class="field"><span>현재 버전 ${esc(S.info.version)}</span><span class="sp"></span><button id="rels">릴리스 목록</button><button id="chk">업데이트 확인</button></div><div id="chkres" aria-live="polite"></div>
     <h4 style="margin:11px 0 6px">서명 관리</h4><p class="note">${ic('lock')} 저장한 서명·도장 <b id="vcount">${num(vn)}개</b> · 이 PC에만 암호화 저장(Windows 계정에 묶임). 내보내기·동기화 기능은 없습니다.</p>
@@ -61,7 +61,7 @@ export async function dlgSettings() {
       const eng = () => { $('#engd').innerHTML = engineDetailHTML(ocrConf().engine); bindEngineDetail(ocrConf().engine); };
       eng();
       $('#oeng').onchange = e => { ocrConf().engine = e.target.value; eng(); saveOcrSettings(); };
-      $('#themes').onclick = async e => { const b = e.target.closest('[data-th]'); if (!b) return; S.settings.theme = b.dataset.th; applyTheme(); $$('[data-th]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); await saveSettings(); };
+      $('#sysTheme').onclick = async e => { const b = e.currentTarget, on = S.settings.theme !== 'system'; S.settings.theme = on ? 'system' : document.documentElement.dataset.theme; applyTheme(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); await saveSettings(); };
       $('#au').onclick = async () => { S.settings.checkUpdatesOnStart = !S.settings.checkUpdatesOnStart; const b = $('#au'), on = S.settings.checkUpdatesOnStart; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('small').textContent = (on ? '켜짐' : '꺼짐') + ' · 설치는 항상 버튼을 눌러야 합니다'; await saveSettings(); hooks.renderStatus(); };
       $('#chk').onclick = async () => {
         $('#chkres').innerHTML = '<p class="sub">확인하는 중…</p>';

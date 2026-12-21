@@ -54,7 +54,7 @@ function organizeInspector(d) {
   <div class="row" style="margin-top:6px">${B('selOdd', { t: '홀수 쪽', c: '' })}${B('selEven', { t: '짝수 쪽', c: '' })}</div>
   <h4>선택한 쪽</h4><div class="row">${B('rotL', { i: 'rl', t: '왼쪽', c: '', dis: !n })}${B('rotR', { i: 'rr', t: '오른쪽', c: '', dis: !n })}</div><div class="row" style="margin-top:6px">${B('dup', { i: 'copy', t: '복제', c: '', dis: !n })}${B('del', { i: 'trash', t: '삭제', c: 'danger', dis: !n })}</div>
   ${B('extract', { t: '선택한 쪽만 새 파일로', c: 'full', dis: !n })}
-  <h4>문서</h4>${B('addHere', { i: 'plus', t: 'PDF·그림 끼워 넣기', c: 'full' })}${B('blank', { t: '빈 쪽 넣기', c: 'full' })}${B('reverse', { t: '순서 거꾸로', c: 'full' })}${B('dlgSplit', { i: 'split', t: '나누기', c: 'full' })}
+  <h4>문서</h4>${B('addHere', { i: 'plus', t: 'PDF·그림 끼워 넣기', c: 'full' })}${B('blank', { t: '빈 쪽 넣기', c: 'full' })}${B('reverse', { t: '순서 거꾸로', c: 'full' })}
   <p class="note" style="margin-top:14px">탐색기에서 파일을 끌어 원하는 쪽 사이에 놓으면 그 자리에 합쳐집니다.</p>`;
 }
 function renderInsp() {

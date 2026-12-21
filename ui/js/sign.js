@@ -25,7 +25,6 @@ export function signInspector(d) {
   <div class="vault" style="margin-top:10px">${S.vault.items.map(v => `<div class="cell"><button class="face ${S.vaultSel === v.id ? 'sel' : ''}" data-vault="${esc(v.id)}" data-tip="${esc(v.name)}: 끌어다 놓거나 눌러서 넣기" aria-label="${esc(v.name)} 넣기">${faceHTML(v)}</button><button class="rm" data-act="vaultDel" data-arg="${esc(v.id)}" data-tip="${esc(v.name)} 보관함에서 삭제" aria-label="${esc(v.name)} 삭제">${ic('x')}</button></div>`).join('')}</div>
   ${S.vault.items.length ? '' : '<p class="sub">저장한 서명이 없습니다.</p>'}
   ${B('dlgSign', { i: 'plus', t: '서명·도장 새로 만들기', c: 'pri full' })}${B('vaultClear', { t: '보관함 모두 삭제', c: 'danger full', dis: !S.vault.items.length })}
-  <h4>날짜·체크</h4><div class="vault">${QUICK.map(v => `<div class="cell"><button class="face" style="height:36px" data-vault="${v.id}" data-tip="${v.name}" aria-label="${v.name} 넣기">${faceHTML(v)}</button></div>`).join('')}</div>
   <h4>선택한 항목</h4>${sel ? `<div class="row">${B('everyPage', { t: '모든 쪽에 넣기', c: '' })}${B('delObj', { t: '지우기', c: 'danger' })}</div><p class="sub">모서리를 끌면 크기가 바뀝니다. 방향키로 옮깁니다.${f.o.type === 'text' ? ' 더블클릭하면 글자를 고칩니다.' : ''}</p>` : '<p class="sub">쪽 위의 서명을 누르면 옮기거나 크기를 바꿀 수 있습니다.</p>'}
   <p class="note" style="margin-top:14px" id="carrynote">${CARRY}<br>그림 서명·도장은 인증서 전자서명이 아닙니다.</p>`;
 }
