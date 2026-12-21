@@ -39,7 +39,7 @@ kbd{font:11px/1 ui-monospace,monospace;border:1px solid var(--line);border-botto
 #app{height:100%;display:flex;flex-direction:column;min-width:0}
 #title{display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 10px;background:var(--bg);flex:none}
 .logo{display:flex;align-items:center;gap:7px;font-weight:700;margin-right:6px;white-space:nowrap}
-.logo i{width:22px;height:20px;border-radius:6px;background:var(--blue);color:var(--on-blue);font:800 9px/20px sans-serif;text-align:center;font-style:normal}
+.logo i{width:22px;height:20px;border-radius:6px;background:#c4141b;color:#fff;font:800 9px/20px sans-serif;text-align:center;font-style:normal}
 #tabs{display:flex;align-items:flex-end;align-self:stretch;gap:2px;min-width:0;overflow:hidden;flex:0 1 auto}
 .tab{display:flex;align-items:center;gap:6px;min-width:80px;max-width:220px;flex:0 1 auto;height:33px;padding:0 4px 0 12px;border-radius:10px 10px 0 0;color:var(--sub);cursor:pointer}
 .tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

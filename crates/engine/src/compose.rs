@@ -151,6 +151,10 @@ impl<'s> Composer<'s> {
             }
         } else if opts.flatten_forms {
             p.flatten()?;
+            // flatten()은 쪽을 닫고 다시 여는데 하위 객체(여백·그림 객체·주석)는 닫힌 옛 쪽을 계속 가리킨다(pdfium-render 0.9.7).
+            // 그대로 쓰면 해제된 메모리를 읽고 써서 드물게 죽으므로 쪽을 새로 가져온다.
+            drop(p);
+            p = self.doc.pages().get(idx)?;
         }
         if opts.strip_annotations && opts.flatten_forms {
             // 주석을 지우면 양식 값도 사라지므로 평면화를 먼저 해야 한다. 호출자가 둘을 같이 주지 않도록 한다.

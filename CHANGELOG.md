@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 (2026-12-21)
+- New red icon (document with a PDF band) so the app is easy to tell apart as a PDF program at small sizes.
+- Fixed: saving with "flatten form fields" could crash the app (the page was used after PDFium had closed it).
+
 ## 0.2.2 (2026-12-21)
 - The environment check reads the Windows proxy settings through the Windows API instead of running reg.exe.
 
