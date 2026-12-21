@@ -1,4 +1,9 @@
 //! 글꼴 찾기와 글자 폭 측정(줄바꿈용). 글자를 PDF에 넣을 때 쓴다.
+use allsorts::binary::read::ReadScope;
+use allsorts::font::MatchingPresentation;
+use allsorts::font_data::FontData;
+use allsorts::subset::{CmapTarget, SubsetProfile};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
@@ -63,6 +68,19 @@ pub fn korean(bold: bool) -> Option<&'static FontFile> {
         None if bold => korean(false),
         None => None,
     }
+}
+
+/// 쓰는 글자만 담은 작은 글꼴을 만든다. 만들 수 없으면 None(호출자가 전체 글꼴을 쓴다).
+pub fn subset(bytes: &[u8], chars: &BTreeSet<char>) -> Option<Vec<u8>> {
+    let data = ReadScope::new(bytes).read::<FontData<'_>>().ok()?;
+    let mut font = allsorts::Font::new(data.table_provider(0).ok()?).ok()?;
+    let mut ids = BTreeSet::from([0u16]);
+    for c in chars {
+        let (gid, _) = font.lookup_glyph_index(*c, MatchingPresentation::NotRequired, None);
+        ids.insert(gid);
+    }
+    let ids: Vec<u16> = ids.into_iter().collect();
+    allsorts::subset::subset(&data.table_provider(0).ok()?, &ids, &SubsetProfile::Minimal, CmapTarget::Unicode).ok()
 }
 
 /// 글자 폭(pt). 글꼴이 없으면 글자 수 * 0.55 * 크기로 근사.

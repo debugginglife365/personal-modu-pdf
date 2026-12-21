@@ -5,7 +5,7 @@ use crate::rt::pdfium;
 use crate::session::Session;
 use crate::types::*;
 use pdfium_render::prelude::*;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 pub struct ComposeOpts<'a> {
     pub flatten_forms: bool,
@@ -92,12 +92,14 @@ pub struct Composer<'s> {
     imgs: HashMap<u32, image::DynamicImage>,
     pub warnings: Vec<String>,
     font_warned: bool,
+    /// 이번에 써 넣을 글자 전부(글꼴은 이 글자만 담는다)
+    chars: BTreeSet<char>,
 }
 
 impl<'s> Composer<'s> {
-    pub fn new(sess: &'s Session) -> Result<Self> {
+    pub fn new(sess: &'s Session, pages: &[&Page], opts: &ComposeOpts) -> Result<Self> {
         let doc = pdfium()?.create_new_pdf()?;
-        Ok(Composer { sess, doc, fonts: [None, None], imgs: HashMap::new(), warnings: vec![], font_warned: false })
+        Ok(Composer { sess, doc, fonts: [None, None], imgs: HashMap::new(), warnings: vec![], font_warned: false, chars: used_chars(pages, opts) })
     }
 
     fn font(&mut self, bold: bool) -> Result<PdfFontToken> {
@@ -106,7 +108,10 @@ impl<'s> Composer<'s> {
             return Ok(t);
         }
         let t = match fonts::korean(bold) {
-            Some(f) => self.doc.fonts_mut().load_true_type_from_bytes(&f.bytes, true)?,
+            Some(f) => {
+                let small = fonts::subset(&f.bytes, &self.chars);
+                self.doc.fonts_mut().load_true_type_from_bytes(small.as_deref().unwrap_or(&f.bytes), true)?
+            }
             None => {
                 if !self.font_warned {
                     self.warnings.push("한글 글꼴을 찾지 못해 영문 기본 글꼴로 넣었습니다(한글은 깨질 수 있음)".into());
@@ -327,9 +332,27 @@ impl<'s> Composer<'s> {
     }
 }
 
+/// 저장 대상 쪽에 새로 써 넣는 글자(입력한 글자·워터마크·쪽 번호)
+fn used_chars(pages: &[&Page], opts: &ComposeOpts) -> BTreeSet<char> {
+    let mut v: BTreeSet<char> = " 0123456789".chars().collect();
+    for o in pages.iter().flat_map(|p| &p.overlays) {
+        if let Overlay::Text { text, .. } = o {
+            v.extend(text.chars());
+        }
+    }
+    if let Some(w) = opts.watermark {
+        v.extend(w.text.chars());
+    }
+    if let Some(n) = opts.page_numbers {
+        v.extend(n.format.chars());
+    }
+    v.retain(|c| !c.is_control());
+    v
+}
+
 /// 현재 쪽 목록에서 저장 대상 쪽(삭제 제외)을 골라 새 문서로 만든다.
 pub fn compose_pages(sess: &Session, pages: &[&Page], opts: &ComposeOpts) -> Result<(PdfDocument<'static>, Vec<String>)> {
-    let mut c = Composer::new(sess)?;
+    let mut c = Composer::new(sess, pages, opts)?;
     let total = pages.len();
     let start = opts.page_numbers.map(|n| n.start_at).unwrap_or(1);
     for (i, p) in pages.iter().enumerate() {

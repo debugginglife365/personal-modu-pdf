@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5 (2026-12-21)
+- Fixed: adding text (also watermark or page numbers) made the saved file much larger because the whole Korean font
+  was embedded. Only the characters actually used are embedded now.
+
 ## 0.2.4 (2026-12-21)
 - New "Insert" tab (F9) next to view / organize / masking / signature: type text, add images, highlight, memo, date,
   check mark, watermark and page numbers from one panel.

@@ -398,3 +398,24 @@ fn merge_interleave_front_back() {
     assert_eq!(joined, vec!["앞1", "뒤1", "앞2", "뒤2", "앞3", "뒤3"]);
     assert!(s.documents_merge_opts(&[a.id], "x.pdf", true, false).is_err());
 }
+
+#[test]
+fn added_text_embeds_only_used_characters() {
+    let mut s = Session::new();
+    let d = open(&mut s, "a.pdf", sample());
+    let dir = tmpdir();
+    let plain = dir.path().join("p.pdf");
+    s.save_document(d.id, &plain, &SaveOptions::default(), None, &|_, _| {}).unwrap();
+    for (i, bold) in [false, true].into_iter().enumerate() {
+        s.overlay_add(d.id, d.pages[i].id, Overlay::Text { id: 0, rect: Rect::new(0.1, 0.5, 0.8, 0.1), text: "추가한 글자 Abc 123 뷁똠".into(), font_size_pt: 18.0, color: "#000000".into(), bold, align: Align::Left, kind: TextKind::Text }).unwrap();
+    }
+    let out = dir.path().join("t.pdf");
+    s.save_document(d.id, &out, &SaveOptions::default(), None, &|_, _| {}).unwrap();
+    let (a, b) = (std::fs::metadata(&plain).unwrap().len(), std::fs::metadata(&out).unwrap().len());
+    println!("원본 저장 {a} bytes, 글자 추가 {b} bytes");
+    assert!(b < a + 300_000, "글꼴 전체가 들어감: {a} -> {b}");
+    let txt = extract_all(std::fs::read(&out).unwrap());
+    assert_eq!(txt.matches("추가한 글자 Abc 123 뷁똠").count(), 2, "{txt:?}");
+    let g = render_gray(&s, d.id, d.pages[0].id, 1.0, true);
+    assert!(ink(&g, &Rect::new(0.1, 0.5, 0.4, 0.04)) > 0.05, "글자가 그려지지 않음");
+}

@@ -16,6 +16,7 @@ Rust crates (non-exhaustive; run `cargo license` for the full list)
 - pdfium-render: MIT or Apache-2.0
 - image, fontdue, regex, serde, serde_json, thiserror, base64, getrandom,
   ureq, tempfile, opener: MIT and/or Apache-2.0
+- allsorts (font subsetting): Apache-2.0
 - windows (windows-rs): MIT or Apache-2.0
 
 Fonts

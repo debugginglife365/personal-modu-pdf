@@ -109,7 +109,7 @@ impl Session {
 
         let (mut bytes, verify) = if safe {
             let copts = ComposeOpts { flatten_forms: opts.flatten_forms && !opts.strip_annotations, strip_annotations: opts.strip_annotations, watermark: opts.watermark.as_ref(), page_numbers: opts.page_numbers.as_ref() };
-            let mut c = Composer::new(self)?;
+            let mut c = Composer::new(self, &pages.iter().collect::<Vec<_>>(), &copts)?;
             let mut imgs: Vec<ImgPage> = vec![];
             for (i, p) in pages.iter().enumerate() {
                 c.append(p, &copts, (start + i as i64, total))?;
@@ -150,7 +150,7 @@ impl Session {
             (out, verify)
         } else {
             let copts = ComposeOpts { flatten_forms: opts.flatten_forms && !opts.strip_annotations, strip_annotations: opts.strip_hidden || opts.strip_annotations, watermark: opts.watermark.as_ref(), page_numbers: opts.page_numbers.as_ref() };
-            let mut c = Composer::new(self)?;
+            let mut c = Composer::new(self, &pages.iter().collect::<Vec<_>>(), &copts)?;
             for (i, p) in pages.iter().enumerate() {
                 if let Some(a) = &p.adjust {
                     let mut p2 = p.clone();
