@@ -379,7 +379,10 @@ test('32 열기 실패: 이유·진단을 화면에 보여 주고 복사·환경
 test('33 설정의 환경 점검: 막힌 항목이 있으면 경고와 복사 버튼', async c => run(c, { init: () => { window.__fake.selfCheckBad = true; } }, async app => {
   const { page } = app;
   await page.evaluate(() => window.__modupdf.A.settings());
-  await page.waitForSelector('#selfchk'); await page.click('#selfchk');
+  await page.waitForSelector('#selfchk');
+  assert.match(await page.locator('#modal').innerText(), /현재 버전 1\.0\.0 · 표준판/);
+  assert.strictEqual(await page.locator('#modal button:has-text("보안팀")').count(), 0);
+  await page.click('#selfchk');
   await page.waitForSelector('#modal >> text=막힌 항목이 1개');
   assert.match(await page.locator('#modal').innerText(), /복구 도구\(qpdf\) 실행/);
   assert.match(await page.locator('#modal').innerText(), /업데이트용 접속 확인에서 막힌 항목이 1개/);   // 네트워크 항목은 PDF 열기 경고와 따로 센다

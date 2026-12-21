@@ -24,6 +24,12 @@ fn tmp(name: &str) -> PathBuf {
 
 #[test]
 fn pypdf_fallback_opens_what_pdfium_and_qpdf_cannot() {
+    // 빌드 때 준 판(MODUPDF_EDITION)이 그대로 반영되는지(같은 cargo 명령으로 돌리면 실행 때 값과 같다)
+    assert_eq!(pyfix::lite_edition(), std::env::var("MODUPDF_EDITION").as_deref() == Ok("lite"));
+    if pyfix::lite_edition() {
+        let check = diag::self_check(None);
+        assert!(check.iter().any(|i| i.name == "호환 열기(pypdf)" && i.ok && i.detail.contains("가벼운판")) || pyfix::available());
+    }
     let Some((py, script)) = locate() else {
         eprintln!("Python+pypdf가 없어 호환 열기 시험을 건너뜁니다(MODUPDF_PYTHON·MODUPDF_PYREWRITE 또는 resources/python)");
         return;

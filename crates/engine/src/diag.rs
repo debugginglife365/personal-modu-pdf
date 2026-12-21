@@ -190,6 +190,7 @@ pub fn self_check(data_dir: Option<&Path>) -> Vec<CheckItem> {
     }
     // 호환 열기(pypdf): PDF 엔진과 qpdf가 모두 못 여는 스캐너·복합기 PDF를 위한 마지막 단계
     match crate::pyfix::find() {
+        None if crate::pyfix::lite_edition() => v.push(item("호환 열기(pypdf)", true, "가벼운판이라 들어 있지 않습니다(일부 스캐너 PDF는 표준판에서 열립니다)")),
         None => v.push(item("호환 열기(pypdf) 위치", false, "설치 폴더에서 찾지 못했습니다(일부 스캐너 PDF용 보조 수단이라 없어도 일반 PDF는 열립니다)")),
         Some((py, _)) => match crate::pyfix::version() {
             Ok(ver) => v.push(item("호환 열기(pypdf) 실행", true, format!("{ver} · {}", py.display()))),

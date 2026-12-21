@@ -15,7 +15,9 @@ fn endpoint() -> Result<tauri::Url> {
     if repo == "OWNER/REPO" || !repo.contains('/') {
         return Err(Error::new("INVALID_ARG", "업데이트 저장소가 아직 설정되지 않았습니다(빌드 때 MODUPDF_RELEASE_REPO 지정)"));
     }
-    format!("https://github.com/{repo}/releases/latest/download/latest.json").parse().map_err(|_| Error::internal("업데이트 주소가 올바르지 않습니다"))
+    // 판마다 업데이트 파일이 다르다: 한 번 설치한 판으로만 계속 업데이트된다
+    let file = if modupdf_engine::pyfix::lite_edition() { "latest-lite.json" } else { "latest.json" };
+    format!("https://github.com/{repo}/releases/latest/download/{file}").parse().map_err(|_| Error::internal("업데이트 주소가 올바르지 않습니다"))
 }
 
 #[derive(Serialize, Clone)]

@@ -51,6 +51,11 @@ pub fn find() -> Option<(PathBuf, PathBuf)> {
     dirs.into_iter().map(|d| (d.join(exe_name()), d.join(SCRIPT))).find(|(p, s)| p.is_file() && s.is_file())
 }
 
+/// 빌드한 판. `MODUPDF_EDITION=lite` 로 빌드하면 가벼운판(pypdf·Python 미포함), 그 밖에는 표준판.
+pub fn lite_edition() -> bool {
+    matches!(option_env!("MODUPDF_EDITION"), Some("lite"))
+}
+
 pub fn available() -> bool {
     find().is_some()
 }

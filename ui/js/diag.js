@@ -20,7 +20,7 @@ const HINT = {
   IO: '파일이 다른 프로그램에서 열려 있거나 보안 프로그램이 읽기를 막았을 수 있습니다. 파일을 다른 폴더로 복사한 뒤 다시 열어 보세요.',
 };
 
-const failText = list => list.map(f => [`파일: ${baseName(f.path)}`, `코드: ${f.code}`, f.message, f.detail || ''].filter(Boolean).join('\n')).join('\n\n') + `\n\n앱 ${S.info.version || ''} / ${S.info.os || ''}`;
+const failText = list => list.map(f => [`파일: ${baseName(f.path)}`, `코드: ${f.code}`, f.message, f.detail || ''].filter(Boolean).join('\n')).join('\n\n') + `\n\n앱 ${S.info.version || ''}${S.info.edition === 'lite' ? ' 가벼운판' : ''} / ${S.info.os || ''}`;
 
 /** 열지 못한 파일(암호 요구 제외) 목록을 한 번에 보여 준다 */
 export function openFailDlg(list) {
@@ -41,7 +41,7 @@ export async function dlgSelfCheck() {
   try { items = await inv('self_check'); } catch (e) { toast(errText(e)); return; }
   const NET = i => i.name.startsWith('업데이트용');
   const bad = items.filter(i => !i.ok && !NET(i)), netBad = items.filter(i => !i.ok && NET(i));
-  const text = `모두의 PDF ${S.info.version || ''} / ${S.info.os || ''}\n` + items.map(i => `[${i.ok ? '통과' : '막힘'}] ${i.name}: ${i.detail}`).join('\n');
+  const text = `모두의 PDF ${S.info.version || ''}${S.info.edition === 'lite' ? ' 가벼운판' : ''} / ${S.info.os || ''}\n` + items.map(i => `[${i.ok ? '통과' : '막힘'}] ${i.name}: ${i.detail}`).join('\n');
   const rows = items.map(i => `<div class="chk ${i.ok ? 'ok' : 'bad'}"><b>${i.ok ? '통과' : '막힘'}</b><span><span class="n">${esc(i.name)}</span><br><span class="sub" style="user-select:text">${esc(i.detail)}</span></span></div>`).join('');
   const sum = bad.length
     ? `<p class="note warn">막힌 항목이 ${bad.length}개 있습니다. 보안 프로그램이나 폴더 권한 때문일 수 있으니 이 결과를 복사해 보안 담당자에게 전달하세요.</p>`

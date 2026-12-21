@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Build tooling for two editions from one source: standard (bundles pypdf) and lite (`MODUPDF_EDITION=lite`, no
+  Python). Each edition checks only its own update file (`latest.json` / `latest-lite.json`), so an install keeps
+  updating within its edition. Settings shows the edition next to the version.
+
 ## 0.2.6 (2026-12-21)
 - Compatibility open (pypdf): some scanner/copier PDFs that the PDF engine (PDFium) and the repair tool (qpdf) could
   not open are now read with pypdf and rewritten into a clean PDF, then opened (with a warning to check the content).

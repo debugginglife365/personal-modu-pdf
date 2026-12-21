@@ -60,5 +60,23 @@ cargo tauri build
 ```
 설치 파일은 `ModuPDF-setup-<버전>.exe`(NSIS, 현재 사용자 설치)로 만들고, 릴리스에 설치 파일과 `latest.json`(및 `.sig`)을 올립니다. 비공개 키는 저장소에 넣지 않습니다.
 
+## 판(edition): 표준판과 가벼운판
+같은 소스로 두 가지 설치 파일을 만들 수 있습니다. 기능 차이는 호환 열기(pypdf) 하나뿐입니다.
+
+| 판 | 설치 파일 | 업데이트 파일 | 내용 |
+|---|---|---|---|
+| 표준판 | `ModuPDF-setup-<버전>.exe` | `latest.json` | Python embeddable + pypdf 포함(약 24MB 추가) |
+| 가벼운판 | `ModuPDF-lite-setup-<버전>.exe` | `latest-lite.json` | Python·pypdf 없음. 보안 프로그램이 동봉 python.exe를 문제 삼는 PC용 |
+
+- 판은 빌드 때 `MODUPDF_EDITION=lite`로 정해지고, 앱은 자기 판의 업데이트 파일만 봅니다. 그래서 **한 번 설치한 판으로만 계속 업데이트**되고, 판을 바꾸려면 릴리스 목록에서 다른 판 설치 파일을 한 번 직접 설치합니다(설치 훅이 이전 `python` 폴더를 지웁니다).
+- 설정의 "현재 버전" 옆과 진단 복사 결과에 판이 표시됩니다.
+- 0.2.6까지 설치된 앱은 모두 표준판(`latest.json`)으로 업데이트됩니다.
+
+```bash
+tools/local-release.sh v0.2.7 --publish                        # 표준판: 릴리스를 만들고 올린다
+MODUPDF_EDITION=lite tools/local-release.sh v0.2.7 --publish   # 가벼운판: 같은 릴리스에 파일을 덧붙인다
+```
+가벼운판을 올리기 시작했다면 매 릴리스마다 두 판을 모두 올려야 합니다. 한쪽만 올리면 다른 판 사용자는 `releases/latest`에서 업데이트 파일을 찾지 못해 업데이트 확인이 실패합니다.
+
 ## 라이선스
 MIT. 외부 구성요소는 `THIRD_PARTY_NOTICES.txt` 참고.

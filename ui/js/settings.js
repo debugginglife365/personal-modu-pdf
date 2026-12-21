@@ -48,7 +48,7 @@ export async function dlgSettings() {
     title: '설정', sm: 1,
     body: `<button class="tg ${st.theme === 'system' ? 'on' : ''}" id="sysTheme" aria-pressed="${st.theme === 'system'}"><span>화면 밝기를 Windows 설정에 맞추기<small>끄면 위쪽의 해·달 버튼으로 고릅니다</small></span></button>
     <h4 style="margin:11px 0 6px">업데이트</h4><button class="tg ${st.checkUpdatesOnStart ? 'on' : ''}" id="au" aria-pressed="${st.checkUpdatesOnStart}"><span>시작할 때 새 버전 확인<small>${st.checkUpdatesOnStart ? '켜짐' : '꺼짐'} · 설치는 항상 버튼을 눌러야 합니다</small></span></button>
-    <div class="field"><span>현재 버전 ${esc(S.info.version)}</span><span class="sp"></span><button id="rels">릴리스 목록</button><button id="chk">업데이트 확인</button></div><div id="chkres" aria-live="polite"></div>
+    <div class="field"><span>현재 버전 ${esc(S.info.version)} · ${S.info.edition === 'lite' ? '가벼운판' : '표준판'}</span><span class="sp"></span><button id="rels">릴리스 목록</button><button id="chk">업데이트 확인</button></div><div id="chkres" aria-live="polite"></div>
     <h4 style="margin:11px 0 6px">서명 관리</h4><p class="note">${ic('lock')} 저장한 서명·도장 <b id="vcount">${num(vn)}개</b> · 이 PC에만 암호화 저장(Windows 계정에 묶임). 내보내기·동기화 기능은 없습니다.</p>
     <div class="row" style="margin-top:6px"><button id="vman">보관함에서 하나씩 삭제</button><button class="danger" id="vall" ${vn ? '' : 'disabled'}>모두 삭제</button></div><p class="sub">${CARRY}</p>
     <h4 style="margin:11px 0 6px">개인정보</h4><p class="note ${privacy().warn ? 'warn' : 'ok'}" id="privnote">${privacy().long} 파일 이름과 사용 기록은 수집하지 않습니다.</p>

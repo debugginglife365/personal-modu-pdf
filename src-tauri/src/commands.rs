@@ -613,6 +613,8 @@ pub struct AppInfo {
     pub qpdf: Option<String>,
     pub repo: String,
     pub exe: Option<String>,
+    /// "standard"(pypdf 포함) 또는 "lite"(미포함)
+    pub edition: String,
 }
 
 /// 환경 점검: PDF 엔진·복구 도구·임시 폴더·데이터 폴더가 실제로 동작하는지 확인한다.
@@ -626,7 +628,7 @@ pub fn self_check(state: S<'_>) -> Vec<modupdf_engine::diag::CheckItem> {
 
 #[tauri::command(async)]
 pub fn app_info(app: AppHandle) -> AppInfo {
-    AppInfo { version: app.package_info().version.to_string(), os: std::env::consts::OS.to_string(), pdfium: modupdf_engine::rt::pdfium_version(), qpdf: qpdf::version(), repo: crate::updater::release_repo().to_string(), exe: std::env::current_exe().ok().map(|p| p.display().to_string()) }
+    AppInfo { version: app.package_info().version.to_string(), os: std::env::consts::OS.to_string(), pdfium: modupdf_engine::rt::pdfium_version(), qpdf: qpdf::version(), repo: crate::updater::release_repo().to_string(), exe: std::env::current_exe().ok().map(|p| p.display().to_string()), edition: if modupdf_engine::pyfix::lite_edition() { "lite" } else { "standard" }.into() }
 }
 
 // ---------------------------------------------------------------- 개발용 자가 점검(디버그 빌드에서만 동작)
