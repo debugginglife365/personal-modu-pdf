@@ -59,6 +59,7 @@ pub struct Session {
     pub claude_base: String,
     /// 마지막 열기가 호환 열기(pypdf)로 이루어졌는지
     pub last_open_pypdf: bool,
+    pub last_open_compat: bool,
 }
 
 const UNDO_LIMIT: usize = 100;
@@ -85,6 +86,7 @@ impl Session {
             api_key: None,
             claude_base: crate::ocr::CLAUDE_BASE.to_string(),
             last_open_pypdf: false,
+            last_open_compat: false,
         }
     }
 
@@ -283,14 +285,29 @@ impl Session {
 
     pub fn open_path(&mut self, path: &Path, password: Option<&str>) -> Result<(DocState, bool)> {
         self.last_open_pypdf = false;
-        let bytes = std::fs::read(path).map_err(|e| {
+        self.last_open_compat = false;
+        let mut bytes = std::fs::read(path).map_err(|e| {
             let code = e.raw_os_error().map(|c| format!("OS 오류 코드 {c}")).unwrap_or_default();
             let mut er: Error = e.into();
             er.detail = Some(format!("{} {code}", path.display()).trim().to_string());
             er
         })?;
+        let mut compat_note = None;
+        if diag::probe(&bytes).not_pdf() {
+            match crate::compat::read_via_python(path) {
+                Ok(b) if !diag::probe(&b).not_pdf() => { bytes = b; self.last_open_compat = true; }
+                Ok(b) => compat_note = Some(format!("Python 보조 읽기로도 PDF가 아니었습니다: {}", diag::probe(&b).describe())),
+                Err(e) => compat_note = Some(format!("Python 보조 읽기를 쓰지 못했습니다: {e}")),
+            }
+        }
         let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "문서.pdf".into());
-        let sid = self.add_source(&name, Some(path.to_path_buf()), bytes, password)?;
+        let sid = match self.add_source(&name, Some(path.to_path_buf()), bytes, password) {
+            Ok(s) => s,
+            Err(mut e) => {
+                if let Some(n) = compat_note { e.detail = Some(match e.detail.take() { Some(d) => format!("{d}\n{n}"), None => n }); }
+                return Err(e);
+            }
+        };
         let repaired = self.sources[&sid].repaired;
         self.last_open_pypdf = self.sources[&sid].via_pypdf;
         let did = self.new_doc_from_source(sid, None)?;
@@ -303,7 +320,9 @@ impl Session {
             let pw = passwords.get(&p.display().to_string()).map(|s| s.as_str());
             match self.open_path(p, pw) {
                 Ok((st, repaired)) => {
-                    if self.last_open_pypdf {
+                    if self.last_open_compat {
+                        r.warnings.push(DocWarning { doc_id: st.id, message: "직접 읽을 수 없어 Python 보조 읽기로 열었습니다. 보안 제품이 허용한 경우에만 복호화된 내용이 제공됩니다.".into() });
+                    } else if self.last_open_pypdf {
                         r.warnings.push(DocWarning { doc_id: st.id, message: "PDF 엔진이 열지 못해 호환 열기(pypdf)로 다시 써서 열었습니다. 일부 내용이 빠졌을 수 있으니 확인하세요.".into() });
                     } else if repaired {
                         r.warnings.push(DocWarning { doc_id: st.id, message: "손상된 파일이라 복구해서 열었습니다. 일부 내용이 빠졌을 수 있으니 확인하세요.".into() });
