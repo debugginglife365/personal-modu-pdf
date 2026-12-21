@@ -107,6 +107,48 @@ pub fn proxy_for_url(url: &str) -> ProxyPlan {
     }
 }
 
+/// 환경 점검에 보여 줄 Windows 프록시 설정 한 줄. 외부 프로그램(reg.exe)을 띄우지 않고 WinHTTP로 읽는다.
+#[cfg(not(windows))]
+pub fn settings_summary() -> String {
+    "Windows에서만 확인합니다".into()
+}
+
+#[cfg(windows)]
+pub fn settings_summary() -> String {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
+    use windows::Win32::Networking::WinHttp::*;
+    unsafe {
+        let take = |p: PWSTR| -> Option<String> {
+            if p.is_null() {
+                return None;
+            }
+            let s = p.to_string().ok();
+            let _ = GlobalFree(Some(HGLOBAL(p.0 as *mut core::ffi::c_void)));
+            s
+        };
+        let mut ie: WINHTTP_CURRENT_USER_IE_PROXY_CONFIG = core::mem::zeroed();
+        if WinHttpGetIEProxyConfigForCurrentUser(&mut ie).is_err() {
+            return "프록시 설정을 읽지 못했습니다".into();
+        }
+        let auto = ie.fAutoDetect.as_bool();
+        let pac = take(ie.lpszAutoConfigUrl);
+        let fixed = take(ie.lpszProxy);
+        let _ = take(ie.lpszProxyBypass);
+        let mut parts = vec![match fixed {
+            Some(s) => format!("고정 프록시 {s}"),
+            None => "고정 프록시 없음".to_string(),
+        }];
+        if let Some(p) = pac {
+            parts.push(format!("자동 구성 스크립트(PAC) {p}"));
+        }
+        if auto {
+            parts.push("프록시 자동 감지 켜짐".to_string());
+        }
+        parts.join(" · ")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::pick_proxy;

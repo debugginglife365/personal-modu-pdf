@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.2 (2026-12-21)
+- The environment check reads the Windows proxy settings through the Windows API instead of running reg.exe.
+
 ## 0.2.1 (2026-12-21)
 - Removed the DRM compatibility reader and the bundled python.exe. Files that a document-security (DRM) product keeps
   encrypted can no longer be opened; ask your security team to register the app as an allowed program instead.

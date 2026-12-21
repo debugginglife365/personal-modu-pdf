@@ -46,41 +46,6 @@ fn chain(e: &dyn std::error::Error) -> String {
 
 const NET_HINT: &str = " (설정의 \"환경 점검\"에서 \"업데이트용\" 항목으로 막힌 곳을 볼 수 있습니다)";
 
-/// Windows 인터넷 옵션의 프록시 설정을 읽는다(고정 프록시, 자동 구성 스크립트 PAC).
-fn proxy_info() -> (String, bool) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        let out = std::process::Command::new("reg")
-            .args(["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings"])
-            .creation_flags(0x0800_0000)
-            .output();
-        let text = match out {
-            Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
-            Err(e) => return (format!("프록시 설정을 읽지 못했습니다({e})"), false),
-        };
-        let val = |key: &str| -> Option<String> {
-            text.lines().find_map(|l| {
-                let t: Vec<&str> = l.split_whitespace().collect();
-                (t.len() >= 3 && t[0].eq_ignore_ascii_case(key)).then(|| t[2..].join(" "))
-            })
-        };
-        let enabled = val("ProxyEnable").map(|v| v.ends_with('1')).unwrap_or(false);
-        let server = if enabled { val("ProxyServer") } else { None };
-        let pac = val("AutoConfigURL");
-        let auto = val("AutoDetect").map(|v| v.ends_with('1')).unwrap_or(false);
-        let mut parts = Vec::new();
-        parts.push(match &server { Some(s) => format!("고정 프록시 {s}"), None => "고정 프록시 없음".to_string() });
-        if let Some(p) = &pac { parts.push(format!("자동 구성 스크립트(PAC) {p}")); }
-        if auto { parts.push("프록시 자동 감지 켜짐".to_string()); }
-        (parts.join(" · "), pac.is_some() || auto)
-    }
-    #[cfg(not(windows))]
-    {
-        ("Windows에서만 확인합니다".to_string(), false)
-    }
-}
-
 /// 프록시에 `CONNECT github.com:443`을 보내 보고 응답 줄로 판단한다(문서·개인 정보는 보내지 않는다).
 fn connect_via_proxy(px: &str) -> (bool, String) {
     use std::io::{Read, Write};
@@ -157,7 +122,7 @@ pub fn net_checks() -> Vec<modupdf_engine::diag::CheckItem> {
         direct_detail = if direct_ok { format!("연결됨 ({} ms)", t0.elapsed().as_millis()) } else { format!("직접 연결이 막혀 있습니다 ({last})") };
     }
     // Windows가 알려 주는 프록시(PAC·자동 감지·고정)와 그 프록시를 거친 연결
-    let (reg_info, _may_pac) = proxy_info();
+    let reg_info = modupdf_engine::netproxy::settings_summary();
     let plan = modupdf_engine::netproxy::proxy_for_url("https://github.com/");
     let via = plan.proxy.as_deref().map(connect_via_proxy);
     let via_ok = via.as_ref().map(|x| x.0).unwrap_or(false);
