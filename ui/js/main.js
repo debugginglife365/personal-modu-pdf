@@ -77,6 +77,11 @@ function homeHTML() {
 }
 function renderStage() {
   const d = D(), st = $('#stage');
+  if (S.opening || (S.launchPending && !d)) {
+    st.innerHTML = '<div class="home" role="status"><div class="dz"><h2>파일을 준비하고 있습니다</h2></div></div>';
+    stageKey = '';
+    return;
+  }
   const key = (d ? d.id : 0) + ':' + (S.mode === 'organize' ? 'o' : S.mode === 'tools' ? 't' : 'v'), same = key === stageKey;
   const top = same ? st.scrollTop : 0, left = same ? st.scrollLeft : 0;
   stageKey = key;
@@ -302,8 +307,12 @@ addEventListener('beforeunload', e => { if (shownDocs().some(isDirty)) { e.preve
 /* ---------- 시작 ---------- */
 async function init() {
   initTips(); initModal(); initShortcuts(A);
-  // 첫 화면을 먼저 그린다(명령 응답을 기다리지 않는다). 설정·정보는 오는 대로 다시 그린다.
+  // 실행 인자로 받은 파일은 설정과 업데이트 초기화를 기다리지 않고 연다.
   render();
+  const launch = (async () => {
+    try { const lp = await inv('take_launch_paths'); if (lp.length) await openPaths(lp); }
+    finally { S.launchPending = false; render(); }
+  })().catch(() => { /* 시작 경로를 읽지 못하면 시작 화면으로 돌아간다 */ });
   const sP = inv('settings_get').then(v => { S.settings = v; applyTheme(); render(); }).catch(() => { /* 기본값 */ });
   inv('app_info').then(v => { S.info = v; }).catch(() => { /* */ });
   loadVault(); loadEngines();
@@ -316,7 +325,8 @@ async function init() {
   await listen('ocr-progress', p => { onOcrProgress(p); });
   await sP;
   await initUpdates();
-  try { const lp = await inv('take_launch_paths'); if (lp.length) { await openPaths(lp); await reloadSettings(); } } catch { /* */ }
+  await launch;
+  await reloadSettings();
   if (S.settings.checkUpdatesOnStart) setTimeout(() => checkUpdate(false), 1200);
   document.body.dataset.ready = '1';
 }

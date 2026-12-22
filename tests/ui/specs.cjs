@@ -13,6 +13,34 @@ test('00 시작 화면과 파일 열기', async c => run(c, {}, async app => {
   assert.strictEqual(await page.locator('.tab').count(), 1);
 }));
 
+test('00 실행 파일을 설정보다 먼저 열고 준비 중을 표시', async c => run(c, { init: () => {
+  const invoke = window.__TAURI__.core.invoke;
+  window.__TAURI__.core.invoke = async (cmd, args) => {
+    if (cmd === 'take_launch_paths') return ['/t/start.pdf'];
+    if (cmd === 'settings_get') { await new Promise(r => setTimeout(r, 800)); window.__settingsReady = true; }
+    if (cmd === 'open_documents') { window.__openedBeforeSettings = !window.__settingsReady; await new Promise(r => setTimeout(r, 150)); }
+    return invoke(cmd, args);
+  };
+  new MutationObserver(() => { if (document.querySelector('#stage [role=status]')) window.__sawLoading = true; }).observe(document, { childList: true, subtree: true });
+} }, async app => {
+  assert.strictEqual(await app.page.evaluate(() => window.__openedBeforeSettings), true);
+  assert.strictEqual(await app.page.evaluate(() => window.__sawLoading), true);
+  assert.ok(await app.page.isVisible('.pages'));
+}));
+
+test('00 편집 중 새 파일을 열면 준비 상태 뒤 보기로 전환', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app); await page.keyboard.press('F7');
+  await page.evaluate(() => {
+    const invoke = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = async (cmd, args) => { if (cmd === 'open_documents') await new Promise(r => setTimeout(r, 300)); return invoke(cmd, args); };
+    window.__modupdf.openPaths(['/t/new.pdf']);
+  });
+  assert.match(await page.locator('#stage').innerText(), /파일을 준비/);
+  await page.waitForSelector('.pages');
+  assert.strictEqual(await page.evaluate(() => window.__modupdf.S.mode), 'viewer');
+  assert.match(await page.locator('.tab.on').innerText(), /new.pdf/);
+}));
+
 const key = (page, code, key) => page.evaluate(([c, k]) => window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: k, bubbles: true, cancelable: true })), [code, key]);
 const box = (page, sel) => page.locator(sel).first().boundingBox();
 const cnt = (app, cmd) => calls(app, cmd).then(a => a.length);

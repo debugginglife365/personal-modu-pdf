@@ -26,14 +26,22 @@ function askPassword(path, wrong) {
 }
 /** 경로 목록을 연다. 그림 파일은 한 장짜리 문서로, 암호 파일은 암호를 물어 다시 시도 */
 export async function openPaths(paths) {
-  const pdfs = paths.filter(p => !isImagePath(p)), imgs = paths.filter(isImagePath);
-  let opened = 0;
-  if (pdfs.length) opened += await openPdfs(pdfs, {});
-  for (const p of imgs) {
-    try { const st = await inv('images_to_document', { paths: [p], pageSize: 'fit', marginPt: 0, name: stem(baseName(p)) + '.pdf' }); addDocState(st); opened++; } catch (e) { toast(`${baseName(p)}: ${errText(e)}`); }
+  if (!paths.length) return 0;
+  S.opening++;
+  hooks.renderStage();
+  try {
+    const pdfs = paths.filter(p => !isImagePath(p)), imgs = paths.filter(isImagePath);
+    let opened = 0;
+    if (pdfs.length) opened += await openPdfs(pdfs, {});
+    for (const p of imgs) {
+      try { const st = await inv('images_to_document', { paths: [p], pageSize: 'fit', marginPt: 0, name: stem(baseName(p)) + '.pdf' }); addDocState(st); opened++; } catch (e) { toast(`${baseName(p)}: ${errText(e)}`); }
+    }
+    if (opened) S.mode = 'viewer';
+    return opened;
+  } finally {
+    S.opening--;
+    hooks.render();
   }
-  if (opened) hooks.render();
-  return opened;
 }
 async function openPdfs(paths, passwords) {
   let r;

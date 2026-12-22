@@ -4,7 +4,7 @@ import { clamp } from './util.js';
 /** 쪽 위 항목(서명·글자·이미지 등)을 다루는 화면 */
 export const isPut = (m = S.mode) => m === 'sign' || m === 'insert';
 export const S = {
-  docs: [], active: null, mode: 'viewer', prevMode: null,
+  docs: [], active: null, mode: 'viewer', prevMode: null, launchPending: true, opening: 0,
   zoom: 1, fit: 'width', fitMax: null, tool: 'select', space: false,
   side: true, sideTab: 'thumb', thumb: 126,
   sel: null,                 // 선택한 오버레이 {docId,pageId,id}
