@@ -612,4 +612,22 @@ test('54 삽입 탭: 한곳에서 넣고, 글자는 크기·색·굵기를 바�
   assert.deepStrictEqual([o.fontSizePt, o.color, o.bold], [24, '#c4141b', true]);
 }));
 
+test('90 표 → Excel: 영역 끌기, 열 경계 넣기, 저장 / Office 변환 호출', async c => run(c, {}, async app => {
+  const { page } = app; await openDoc(app);
+  const tool = async name => { await page.evaluate(n => window.__runTool(n), name); await sleep(400); };
+  await page.evaluate(async () => { window.__runTool = (await import('./js/tools.js')).runTool; });
+  await tool('표 → Excel');
+  const b = await box(page, '#tsel');
+  await page.mouse.move(b.x + b.width * 0.1, b.y + b.height * 0.1); await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.9, b.y + b.height * 0.24, { steps: 5 }); await page.mouse.up(); await sleep(300);
+  assert.strictEqual(await page.locator('#tout td').count(), 4);
+  await page.mouse.click(b.x + b.width * 0.7, b.y + b.height * 0.15); await sleep(300);
+  assert.strictEqual(await page.locator('#tout td').count(), 6, '열 경계가 하나 늘어야 함');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.click('#db1'); await sleep(300);
+  assert.strictEqual(await cnt(app, 'table_save'), 1);
+  await tool('PDF → Word'); await tool('PDF → PowerPoint');
+  assert.strictEqual(await cnt(app, 'doc_to_docx'), 1); assert.strictEqual(await cnt(app, 'doc_to_pptx'), 1);
+}));
+
 module.exports = T;

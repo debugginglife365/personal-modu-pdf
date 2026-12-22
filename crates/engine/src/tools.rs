@@ -82,6 +82,17 @@ impl Session {
         Ok(out)
     }
 
+    /// PowerPoint에 넣을 쪽 그림과 (폭, 높이)pt
+    pub fn page_images(&self, doc: u32, dir: &Path) -> Result<(Vec<std::path::PathBuf>, Vec<(f32, f32)>)> {
+        const DPI: u32 = 150;
+        let files: Vec<std::path::PathBuf> = self.doc_to_images(doc, None, dir, Fmt::Png, DPI)?.into_iter().map(Into::into).collect();
+        let sizes = files
+            .iter()
+            .map(|f| image::image_dimensions(f).map(|(w, h)| (w as f32 * 72.0 / DPI as f32, h as f32 * 72.0 / DPI as f32)))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok((files, sizes))
+    }
+
     pub fn doc_to_text(&self, doc: u32, ids: Option<&[u64]>) -> Result<(String, usize)> {
         let pages = self.pages_for_save(doc, ids)?;
         let mut out = String::new();

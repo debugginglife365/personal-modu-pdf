@@ -4,6 +4,7 @@ pub mod compat;
 pub mod compare;
 pub mod compose;
 pub mod netproxy;
+pub mod office;
 pub mod diag;
 pub mod docmgmt;
 pub mod error;
@@ -22,6 +23,7 @@ pub mod save;
 pub mod session;
 pub mod settings;
 pub mod split;
+pub mod table;
 pub mod text;
 pub mod tools;
 #[doc(hidden)]

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.8 (2026-12-22)
+- 저장할 때 여러 쪽이 함께 쓰는 글꼴·그림이 쪽마다 중복돼 파일이 커지던 문제를 고쳤습니다(10쪽 시험 문서 25MB → 2.6MB, 저장도 빨라짐).
+- 새 도구: PDF → Word(docx), PDF → PowerPoint(쪽마다 그림 한 장), Word·PowerPoint → PDF. PC에 설치된 MS Office를 사용합니다.
+- 새 도구: 표 → Excel. 표 영역을 끌어 고르고 미리보기에서 열 경계를 고친 뒤 xlsx로 저장합니다.
+
 ## 0.2.7 (2026-12-21)
 - Added `Python 보조 읽기` for files whose direct bytes are not a PDF. It runs the bundled `python.exe` and `read_file.py` as a separate helper process; it does not decrypt or bypass DRM. If a security product provides decrypted bytes only to allowed processes, the helper may read those bytes.
 - Renamed the user-facing wording from DRM compatibility to Python helper reading to avoid implying a DRM bypass feature.

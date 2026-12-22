@@ -7,7 +7,8 @@ use modupdf_engine::settings::Settings;
 use modupdf_engine::tools::PaperSize;
 use modupdf_engine::types::*;
 use modupdf_engine::vault::{VaultItem, VaultStatus};
-use modupdf_engine::{qpdf, text, tools};
+use modupdf_engine::table::{self, Table};
+use modupdf_engine::{office, qpdf, text, tools};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -35,11 +36,12 @@ pub async fn pick_open_files(app: AppHandle, state: S<'_>, kind: String, multipl
     let exts: &[&str] = match kind.as_str() {
         "image" => &["png", "jpg", "jpeg", "bmp", "gif", "webp", "tif", "tiff"],
         "pdf" => &["pdf"],
+        "office" => &["docx", "doc", "rtf", "pptx", "ppt"],
         _ => &[],
     };
     let mut b = app.dialog().file();
     if !exts.is_empty() {
-        b = b.add_filter(if kind == "image" { "이미지" } else { "PDF" }, exts);
+        b = b.add_filter(match kind.as_str() { "image" => "이미지", "office" => "Word·PowerPoint", _ => "PDF" }, exts);
     }
     let picked: Vec<PathBuf> = if multiple {
         b.blocking_pick_files().unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).collect()
@@ -67,6 +69,9 @@ pub async fn pick_save_path(app: AppHandle, state: S<'_>, suggested_name: String
         "txt" => ("텍스트", vec!["txt"]),
         "png" => ("PNG", vec!["png"]),
         "jpg" => ("JPEG", vec!["jpg"]),
+        "docx" => ("Word 문서", vec!["docx"]),
+        "pptx" => ("PowerPoint", vec!["pptx"]),
+        "xlsx" => ("Excel", vec!["xlsx"]),
         _ => ("PDF", vec!["pdf"]),
     };
     let p = app.dialog().file().add_filter(label, &exts).set_file_name(suggested_name).blocking_save_file().and_then(|f| f.into_path().ok());
@@ -791,4 +796,63 @@ pub async fn batch_run(app: AppHandle, state: S<'_>, paths: Vec<String>, dir: St
     let progress = move |done: usize, total: usize, label: &str| emit(&app2, "job-progress", serde_json::json!({"job": "batch", "done": done, "total": total, "label": label}));
     let r = lock(&state.session)?.batch_run(&checked, &spec, &out, &pw, &progress);
     Ok(r)
+}
+
+// ---------------------------------------------------------------- Office·표
+
+#[tauri::command(async)]
+pub fn office_to_pdf(state: S<'_>, input: String, path: String) -> Result<()> {
+    let (i, o) = {
+        let allow = lock(&state.allow)?;
+        (allow.check_read(&input)?, allow.check_write(&path)?)
+    };
+    office::to_pdf(&i, &o)
+}
+
+#[tauri::command(async)]
+pub fn doc_to_docx(state: S<'_>, doc_id: u32, path: String) -> Result<()> {
+    let out = lock(&state.allow)?.check_write(&path)?;
+    // 화면에서 편집한 결과 그대로를 임시 PDF로 만들어 Word에 넘긴다(Office를 기다리는 동안 문서를 잠그지 않는다)
+    let built = lock(&state.session)?.build_pdf(doc_id, &SaveOptions::default(), None, &|_, _| {})?;
+    let tmp = qpdf::TempFile::with_ext("to-word", "pdf");
+    tmp.write(&built.bytes)?;
+    office::pdf_to_docx(tmp.path(), &out)
+}
+
+#[tauri::command(async)]
+pub fn doc_to_pptx(state: S<'_>, doc_id: u32, path: String) -> Result<usize> {
+    let out = lock(&state.allow)?.check_write(&path)?;
+    let dir = qpdf::TempFile::new("to-ppt");
+    std::fs::create_dir_all(dir.path())?;
+    let r = (|| {
+        let (files, sizes) = lock(&state.session)?.page_images(doc_id, dir.path())?;
+        let first = *sizes.first().ok_or_else(|| Error::invalid("넣을 쪽이 없습니다"))?;
+        office::images_to_pptx(&files, first, &sizes, &out)?;
+        Ok(files.len())
+    })();
+    let _ = std::fs::remove_dir_all(dir.path());
+    r
+}
+
+#[tauri::command(async)]
+pub fn table_image(state: S<'_>, doc_id: u32, page_id: u64) -> Result<String> {
+    use base64::Engine as _;
+    let img = lock(&state.session)?.table_page_image(doc_id, page_id, 1100)?;
+    let png = modupdf_engine::render::encode(&img, modupdf_engine::render::Fmt::Png, 90)?;
+    Ok(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png)))
+}
+
+#[tauri::command(async)]
+pub fn table_extract(state: S<'_>, doc_id: u32, page_ids: Vec<u64>, region: Rect, cols: Option<Vec<f32>>) -> Result<Vec<Table>> {
+    lock(&state.session)?.extract_tables(doc_id, &page_ids, region, cols.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn table_save(state: S<'_>, tables: Vec<Table>, path: String) -> Result<()> {
+    let out = lock(&state.allow)?.check_write(&path)?;
+    // 화면에서 돌아온 값이므로 엑셀 범위를 벗어나지 않는지 확인한다
+    if tables.iter().any(|t| t.cols.len() > 500 || t.cells.iter().any(|c| c.r + c.rs > t.n_rows || c.c + c.cs >= t.cols.len() || c.rs == 0 || c.cs == 0)) {
+        return Err(Error::invalid("표 정보가 올바르지 않습니다"));
+    }
+    table::write_xlsx(&tables, &out)
 }

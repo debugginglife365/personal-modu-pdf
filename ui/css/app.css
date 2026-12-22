@@ -137,6 +137,15 @@ mark.hit{position:absolute;background:var(--hit);border-radius:2px;pointer-event
 .item b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .item .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%;direction:rtl}
 
+.tbl{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dlg.wide{width:1100px}
+.tsel{position:relative;cursor:crosshair;user-select:none;-webkit-user-select:none;touch-action:none;align-self:start;border:1px solid var(--line)}
+.tsel img{display:block;width:100%;pointer-events:none}
+.tsel .box{position:absolute;border:2px solid var(--blue);pointer-events:none}
+.tsel .col{position:absolute;width:0;border-left:2px dashed var(--blue);pointer-events:none}
+.tout{overflow:auto;max-height:60vh}
+.tout table{border-collapse:collapse;font-size:12px}
+.tout td{border:1px solid var(--line);padding:3px 7px;white-space:pre-wrap;vertical-align:middle}
 #tip{position:fixed;z-index:200;background:var(--text);color:var(--card);padding:5px 9px;border-radius:8px;font-size:12px;pointer-events:none;max-width:280px;display:none;box-shadow:var(--shadow)}
 #menu{position:fixed;z-index:90;background:var(--raised);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:5px;min-width:220px;display:none;max-height:calc(100% - 16px);overflow:auto}
 #menu button{display:flex;width:100%;justify-content:flex-start;border:0;background:transparent}

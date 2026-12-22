@@ -383,3 +383,8 @@ Python 보조 읽기(0.2.7): 직접 읽은 바이트가 PDF가 아니면 동봉 
 | `batch_run` | `paths, dir, spec{options: SaveOptions, suffix, rotate?, nameFromTitle}, passwords?` | `BatchItem[]{path,output,ok,error,bytesIn,bytesOut,pages,warnings}` 파일마다 새 파일로 저장, 실패해도 계속. 진행은 `job-progress{job:"batch"}` |
 
 `SaveOptions` 추가 필드: `info`(문서 정보; `stripHidden`과 함께 주면 무시), `stripAnnotations`, `permissions{allowPrint,allowCopy,allowEdit}`(권한 암호=`password.owner` 필요, `password.user`는 비워도 됨), `stamp{path,page,under,firstOnly}`(겹칠 PDF는 대화상자로 고른 파일만). `SplitSpec` 추가: `{kind:"chapters", level}`.
+
+## Office·표 (0.2.8)
+- `office_to_pdf({input, path})`, `doc_to_docx({docId, path})`, `doc_to_pptx({docId, path})`: Windows의 MS Office를 COM으로 호출. `pick_open_files`의 kind `office`, `pick_save_path`의 ext `docx|pptx|xlsx`.
+- `table_image({docId, pageId})` → data URL(PNG, 회전 반영·자르기 없음). 표 좌표는 이 그림의 0~1.
+- `table_extract({docId, pageIds, region, cols?})` → `[{cols, nRows, cells:[{r,c,rs,cs,text}], ruled}]`, `table_save({tables, path})`.

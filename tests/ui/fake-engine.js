@@ -44,6 +44,9 @@
   const insertAt = (d, before, ps) => { const i = before == null ? d.pages.length : d.pages.findIndex(p => p.id === before); d.pages.splice(i < 0 ? d.pages.length : i, 0, ...ps); };
 
   const H = {
+    table_image: () => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="595" height="842"><rect width="100%" height="100%" fill="#fff"/><rect x="60" y="80" width="470" height="120" fill="none" stroke="#000"/><text x="70" y="110">Item</text><text x="300" y="110">Amount</text></svg>'),
+    table_extract: a => a.pageIds.map(() => { const c = [a.region.x, ...(a.cols || [a.region.x + a.region.w / 2]), a.region.x + a.region.w]; const cells = []; for (let r = 0; r < 2; r++) for (let k = 0; k < c.length - 1; k++) cells.push({ r, c: k, rs: 1, cs: 1, text: `칸${r}-${k}` }); return { cols: c, nRows: 2, cells, ruled: true }; }),
+    table_save: () => null, office_to_pdf: () => null, doc_to_docx: () => null, doc_to_pptx: () => 3,
     pick_open_files: () => clone(F.pickOpen), pick_save_path: a => F.pickSave === null ? '/out/' + a.suggestedName : F.pickSave, pick_folder: () => '/out',
     take_launch_paths: () => [], settings_get: () => clone(F.settings), settings_set: a => { F.settings = clone(a.settings); return clone(F.settings); },
     self_check: () => (F.selfCheckBad

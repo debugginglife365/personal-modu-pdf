@@ -18,6 +18,7 @@ Bundled binaries
 Rust crates (non-exhaustive; run `cargo license` for the full list)
 - tauri, tauri-plugin-dialog, tauri-plugin-updater: MIT or Apache-2.0
 - pdfium-render: MIT or Apache-2.0
+- rust_xlsxwriter (xlsx output): MIT or Apache-2.0
 - image, fontdue, regex, serde, serde_json, thiserror, base64, getrandom,
   ureq, tempfile, opener: MIT and/or Apache-2.0
 - allsorts (font subsetting): Apache-2.0

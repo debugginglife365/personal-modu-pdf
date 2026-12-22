@@ -9,6 +9,7 @@ import { placeVisible, armPlace, mk } from './edit.js';
 import { quickSave } from './save.js';
 import { dlgMerge, dlgImg2Pdf, dlgSplit, dlgPdf2Img } from './convert.js';
 import { autoFind } from './mask.js';
+import { officeToPdf, pdfToOffice, dlgTable } from './office.js';
 import { dlgOcr } from './ocr.js';
 import { addDocState } from './docs.js';
 import { B } from './icons.js';
@@ -18,7 +19,7 @@ const TOOLS = {
   '보기·정리': [['뷰어', '연속 스크롤·확대·검색', 'viewer'], ['합치기', '여러 파일을 한 문서로', 'merge'], ['나누기', '범위·N쪽·낱장', 'split'], ['파일 크기·쪽수별 나누기', '메일 첨부 용량에 맞춤', 'splitsize'], ['회전', '선택한 쪽 돌리기', 'organize'], ['삭제', 'Delete 키로 바로', 'organize'], ['순서 변경', '끌어서 옮기기', 'organize'], ['페이지 추출', '선택한 쪽만 새 파일', 'extract'], ['빈 페이지 지우기', '스캔본 빈 쪽 정리', 'blank'], ['여백 자르기', '가장자리 잘라내기', 'crop'], ['모아찍기', '한 장에 2쪽·4쪽', 'nup']],
   '마스킹·보안': [['마스킹', '끌어서 가리고 이미지화 저장', 'mask'], ['개인정보 자동 찾기', '주민·전화·계좌·사업자·여권 등', 'auto'], ['단어 입력해 모두 가리기', '이름·회사명 한 번에', 'word'], ['숨은 요소 제거', '작성자·주석·첨부파일', 'hidden'], ['암호 설정·해제', '열기 암호', 'password']],
   '서명·삽입': [['서명·도장', '보관함은 이 PC에만', 'sign'], ['주석·글자 넣기', '글자·메모·형광펜', 'note'], ['이미지 넣기', '로고·사진 얹기', 'image'], ['워터마크', '대외비 등', 'watermark'], ['페이지 번호', '아래 가운데 등', 'pagenum'], ['양식 평면화', '입력 칸을 고정', 'flatten']],
-  '변환·최적화': [['그림 → PDF', 'JPG·PNG 묶기', 'img2pdf'], ['PDF → 그림', '해상도 선택', 'pdf2img'], ['PDF → 텍스트', '글자만 txt로', 'text'], ['글자 인식(OCR)', '스캔본을 검색 가능하게', 'ocr'], ['용량 줄이기', '압축', 'compress'], ['스캔본 대비·밝기 조정', '흐린 스캔 또렷하게', 'adjust']],
+  '변환·최적화': [['그림 → PDF', 'JPG·PNG 묶기', 'img2pdf'], ['PDF → 그림', '해상도 선택', 'pdf2img'], ['PDF → 텍스트', '글자만 txt로', 'text'], ['PDF → Word', 'MS Word로 docx 만들기', 'docx'], ['PDF → PowerPoint', '쪽마다 그림 한 장 pptx', 'pptx'], ['표 → Excel', '표 영역을 끌어 xlsx로', 'table'], ['Word·PowerPoint → PDF', '설치된 MS Office로 변환', 'office'], ['글자 인식(OCR)', '스캔본을 검색 가능하게', 'ocr'], ['용량 줄이기', '압축', 'compress'], ['스캔본 대비·밝기 조정', '흐린 스캔 또렷하게', 'adjust']],
   '쪽 다루기': [['용지 크기·배율 바꾸기', 'A4·Letter에 맞추거나 비율로 줄이고 늘리기', 'resize'], ['한 쪽을 구역별로 나누기', '책 펼침면·한 장에 두 쪽 스캔 나누기', 'regions'], ['목차별 나누기', '북마크(장·절)마다 파일 하나', 'chapters'], ['다른 PDF 겹쳐 넣기', '양식지·배경 PDF를 각 쪽 위나 아래에', 'stamp'], ['포함된 이미지 꺼내기', '문서 안의 그림을 파일로', 'images']],
   '문서 관리': [['문서 정보 보기·편집', '제목·작성자·키워드, 제목으로 파일 이름', 'info'], ['인쇄·복사 제한', '권한 암호로 잠그기', 'perms'], ['주석 모두 지우기', '메모·형광펜·링크', 'annots']],
   '비교·일괄': [['두 문서 비교', '바뀐 쪽과 글자 찾기', 'compare'], ['여러 파일 일괄 처리', '워터마크·압축 등을 한 번에', 'batch']],
@@ -40,6 +41,7 @@ export async function runTool(name) {
   if (a === 'merge') { leaveTools(); dlgMerge(); return; }
   if (a === 'img2pdf') { leaveTools(); dlgImg2Pdf(); return; }
   if (a === 'batch') { leaveTools(); dlgBatch(); return; }
+  if (a === 'office') { leaveTools(); hooks.render(); officeToPdf(); return; }
   if (a === 'ocr' && !D()) { toast('먼저 문서를 열어 주세요'); return; }
   if (!D()) { toast('먼저 PDF를 열어 주세요'); leaveTools(); if (!await pickAndOpen()) { hooks.render(); return; } }
   leaveTools();
@@ -52,6 +54,9 @@ export async function runTool(name) {
   if (a === 'pdf2img') return dlgPdf2Img();
   if (a === 'ocr') return dlgOcr();
   if (a === 'chapters') return dlgSplit('chap');
+  if (a === 'docx') return pdfToOffice('docx');
+  if (a === 'pptx') return pdfToOffice('pptx');
+  if (a === 'table') return dlgTable();
   const X = { info: dlgInfo, perms: dlgPerms, annots: dlgAnnots, resize: dlgResize, regions: dlgRegions, images: dlgImages, stamp: dlgStamp, compare: dlgCompare }[a];
   if (X) return X();
   return dlgTool(a);

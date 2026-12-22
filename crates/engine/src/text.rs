@@ -64,7 +64,7 @@ fn same_line(a: &Rect, b: &Rect) -> bool {
 }
 
 /// 사용자 공간(고유 회전 전) 사각형 → 기본 쪽(고유 회전 적용) 정규화 좌표
-fn norm(r: &PdfRect, geom: &Geom) -> Rect {
+pub(crate) fn norm(r: &PdfRect, geom: &Geom) -> Rect {
     let a1 = (r.left().value - geom.x0) / geom.uw;
     let a2 = (r.right().value - geom.x0) / geom.uw;
     let b1 = 1.0 - (r.top().value - geom.y0) / geom.uh;
@@ -80,7 +80,7 @@ fn norm(r: &PdfRect, geom: &Geom) -> Rect {
     Rect { x: u1.min(u2), y: v1.min(v2), w: (u1 - u2).abs(), h: (v1 - v2).abs() }
 }
 
-struct Geom {
+pub(crate) struct Geom {
     x0: f32,
     y0: f32,
     uw: f32,
@@ -88,7 +88,7 @@ struct Geom {
     r0: u16,
 }
 
-fn geom_of(pg: &PdfPage) -> Geom {
+pub(crate) fn geom_of(pg: &PdfPage) -> Geom {
     let r0 = crate::compose::rot_to_deg(pg.rotation().unwrap_or(PdfPageRenderRotation::None));
     let (dw, dh) = (pg.width().value, pg.height().value);
     let (uw, uh) = if r0 % 180 == 90 { (dh, dw) } else { (dw, dh) };
