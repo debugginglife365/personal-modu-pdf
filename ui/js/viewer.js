@@ -97,7 +97,7 @@ export function refreshActive() {
 }
 function clearBox(box) { delete box.dataset.on; delete box.dataset.url; box.innerHTML = `<div class="ph">${+box.dataset.idx + 1}쪽</div>`; box.classList.remove('textmode'); }
 function wantW(box) { return clamp(Math.round(box.offsetWidth * (window.devicePixelRatio || 1) / 128) * 128, 256, 4096); }
-const pageKey = p => [p.rot, p.crop ? [p.crop.l, p.crop.t, p.crop.r, p.crop.b].join(',') : '', p.adjust ? [p.adjust.brightness, p.adjust.contrast, p.adjust.grayscale ? 1 : 0, p.adjust.threshold ? 1 : 0].join(',') : ''].join('|');
+const pageKey = p => [p.src?.source ?? 'b', p.src?.page ?? '', p.rot, p.crop ? [p.crop.l, p.crop.t, p.crop.r, p.crop.b].join(',') : '', p.adjust ? [p.adjust.brightness, p.adjust.contrast, p.adjust.grayscale ? 1 : 0, p.adjust.threshold ? 1 : 0].join(',') : ''].join('|');
 function fillBox(d, p, box) {
   box.dataset.on = '1';
   box.innerHTML = `<img class="pg" alt="" draggable="false" hidden><div class="ph">${+box.dataset.idx + 1}쪽</div><div class="tl"></div><div class="sf"></div><div class="ovl"></div>`;
@@ -226,7 +226,7 @@ function handles(p, o) {
 
 /* ---------- 글자 선택층 ---------- */
 export async function pageText(d, p) {
-  const key = d.id + ':' + p.id;
+  const key = d.id + ':' + p.id + ':' + (p.src?.source ?? 'b');   // 바로잡기처럼 쪽 원본이 바뀌면 다시 읽는다
   if (!V.textCache.has(key)) V.textCache.set(key, inv('page_text', { docId: d.id, pageId: p.id }).catch(() => ({ hasTextLayer: false, text: '', words: [] })));
   return V.textCache.get(key);
 }

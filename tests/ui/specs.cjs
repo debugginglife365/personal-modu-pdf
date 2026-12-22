@@ -626,6 +626,8 @@ test('90 표 → Excel: 영역 끌기, 열 경계 넣기, 저장 / Office 변환
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.click('#db1'); await sleep(300);
   assert.strictEqual(await cnt(app, 'table_save'), 1);
+  await tool('기울어진 스캔 바로잡기'); await page.selectOption('#dm', 'manual'); await page.fill('#da', '2.5'); await page.selectOption('#scope', 'all'); await page.click('#db1'); await sleep(400);
+  assert.strictEqual((await calls(app, 'pages_deskew'))[0].args.angle, -2.5);
   await tool('PDF → Word'); await tool('PDF → PowerPoint');
   assert.strictEqual(await cnt(app, 'doc_to_docx'), 1); assert.strictEqual(await cnt(app, 'doc_to_pptx'), 1);
 }));

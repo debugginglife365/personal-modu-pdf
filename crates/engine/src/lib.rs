@@ -6,6 +6,7 @@ pub mod compose;
 pub mod netproxy;
 pub mod office;
 pub mod diag;
+pub mod deskew;
 pub mod docmgmt;
 pub mod error;
 pub mod fonts;

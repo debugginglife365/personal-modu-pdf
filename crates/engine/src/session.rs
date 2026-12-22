@@ -245,7 +245,7 @@ impl Session {
         Ok(id)
     }
 
-    fn make_pages(&mut self, source: u32) -> Vec<Page> {
+    pub(crate) fn make_pages(&mut self, source: u32) -> Vec<Page> {
         let sizes = self.sources[&source].sizes.clone();
         sizes
             .iter()

@@ -856,3 +856,8 @@ pub fn table_save(state: S<'_>, tables: Vec<Table>, path: String) -> Result<()> 
     }
     table::write_xlsx(&tables, &out)
 }
+
+#[tauri::command(async)]
+pub fn pages_deskew(state: S<'_>, doc_id: u32, page_ids: Vec<u64>, angle: Option<f32>) -> Result<modupdf_engine::deskew::DeskewResult> {
+    lock(&state.session)?.pages_deskew(doc_id, &page_ids, angle)
+}

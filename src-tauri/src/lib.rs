@@ -164,6 +164,7 @@ pub fn run() {
             commands::table_image,
             commands::table_extract,
             commands::table_save,
+            commands::pages_deskew,
             commands::blank_detect,
             commands::nup_document,
             commands::doc_info,

@@ -9,6 +9,7 @@ import { placeVisible, armPlace, mk } from './edit.js';
 import { quickSave } from './save.js';
 import { dlgMerge, dlgImg2Pdf, dlgSplit, dlgPdf2Img } from './convert.js';
 import { autoFind } from './mask.js';
+import { runProgress } from './progress.js';
 import { officeToPdf, pdfToOffice, dlgTable } from './office.js';
 import { dlgOcr } from './ocr.js';
 import { addDocState } from './docs.js';
@@ -19,7 +20,7 @@ const TOOLS = {
   '보기·정리': [['뷰어', '연속 스크롤·확대·검색', 'viewer'], ['합치기', '여러 파일을 한 문서로', 'merge'], ['나누기', '범위·N쪽·낱장', 'split'], ['파일 크기·쪽수별 나누기', '메일 첨부 용량에 맞춤', 'splitsize'], ['회전', '선택한 쪽 돌리기', 'organize'], ['삭제', 'Delete 키로 바로', 'organize'], ['순서 변경', '끌어서 옮기기', 'organize'], ['페이지 추출', '선택한 쪽만 새 파일', 'extract'], ['빈 페이지 지우기', '스캔본 빈 쪽 정리', 'blank'], ['여백 자르기', '가장자리 잘라내기', 'crop'], ['모아찍기', '한 장에 2쪽·4쪽', 'nup']],
   '마스킹·보안': [['마스킹', '끌어서 가리고 이미지화 저장', 'mask'], ['개인정보 자동 찾기', '주민·전화·계좌·사업자·여권 등', 'auto'], ['단어 입력해 모두 가리기', '이름·회사명 한 번에', 'word'], ['숨은 요소 제거', '작성자·주석·첨부파일', 'hidden'], ['암호 설정·해제', '열기 암호', 'password']],
   '서명·삽입': [['서명·도장', '보관함은 이 PC에만', 'sign'], ['주석·글자 넣기', '글자·메모·형광펜', 'note'], ['이미지 넣기', '로고·사진 얹기', 'image'], ['워터마크', '대외비 등', 'watermark'], ['페이지 번호', '아래 가운데 등', 'pagenum'], ['양식 평면화', '입력 칸을 고정', 'flatten']],
-  '변환·최적화': [['그림 → PDF', 'JPG·PNG 묶기', 'img2pdf'], ['PDF → 그림', '해상도 선택', 'pdf2img'], ['PDF → 텍스트', '글자만 txt로', 'text'], ['PDF → Word', 'MS Word로 docx 만들기', 'docx'], ['PDF → PowerPoint', '쪽마다 그림 한 장 pptx', 'pptx'], ['표 → Excel', '표 영역을 끌어 xlsx로', 'table'], ['Word·PowerPoint → PDF', '설치된 MS Office로 변환', 'office'], ['글자 인식(OCR)', '스캔본을 검색 가능하게', 'ocr'], ['용량 줄이기', '압축', 'compress'], ['스캔본 대비·밝기 조정', '흐린 스캔 또렷하게', 'adjust']],
+  '변환·최적화': [['그림 → PDF', 'JPG·PNG 묶기', 'img2pdf'], ['PDF → 그림', '해상도 선택', 'pdf2img'], ['PDF → 텍스트', '글자만 txt로', 'text'], ['PDF → Word', 'MS Word로 docx 만들기', 'docx'], ['PDF → PowerPoint', '쪽마다 그림 한 장 pptx', 'pptx'], ['표 → Excel', '표 영역을 끌어 xlsx로', 'table'], ['Word·PowerPoint → PDF', '설치된 MS Office로 변환', 'office'], ['글자 인식(OCR)', '스캔본을 검색 가능하게', 'ocr'], ['용량 줄이기', '압축', 'compress'], ['스캔본 대비·밝기 조정', '흐린 스캔 또렷하게', 'adjust'], ['기울어진 스캔 바로잡기', '삐뚤어진 쪽을 똑바로', 'deskew']],
   '쪽 다루기': [['용지 크기·배율 바꾸기', 'A4·Letter에 맞추거나 비율로 줄이고 늘리기', 'resize'], ['한 쪽을 구역별로 나누기', '책 펼침면·한 장에 두 쪽 스캔 나누기', 'regions'], ['목차별 나누기', '북마크(장·절)마다 파일 하나', 'chapters'], ['다른 PDF 겹쳐 넣기', '양식지·배경 PDF를 각 쪽 위나 아래에', 'stamp'], ['포함된 이미지 꺼내기', '문서 안의 그림을 파일로', 'images']],
   '문서 관리': [['문서 정보 보기·편집', '제목·작성자·키워드, 제목으로 파일 이름', 'info'], ['인쇄·복사 제한', '권한 암호로 잠그기', 'perms'], ['주석 모두 지우기', '메모·형광펜·링크', 'annots']],
   '비교·일괄': [['두 문서 비교', '바뀐 쪽과 글자 찾기', 'compare'], ['여러 파일 일괄 처리', '워터마크·압축 등을 한 번에', 'batch']],
@@ -80,7 +81,7 @@ async function dlgTool(kind) {
   const preview = h => `<div class="two"><div id="to">__OPT__</div><div><div class="sub" style="margin-bottom:4px">미리보기</div><div class="preview" id="tv"></div></div></div>`.replace('__OPT__', h);
   const apply = async (cmd, args, msg) => { closeDlg(); if (await mutate(d, cmd, args)) undoToast(msg); };
   let scans = new Set(), imgInfo = null, blanks = [];
-  if (kind === 'adjust') scans = await scanPages(d);
+  if (kind === 'adjust' || kind === 'deskew') scans = await scanPages(d);
   if (kind === 'blank') { try { blanks = await inv('blank_detect', { docId: d.id }); } catch (e) { toast(errText(e)); return; } }
   let hidden = null; if (kind === 'hidden') { try { hidden = await inv('inspect_hidden', { docId: d.id }); } catch (e) { toast(errText(e)); return; } }
   const T = {
@@ -111,6 +112,20 @@ async function dlgTool(kind) {
       opt: `<div class="field"><label for="br">밝기</label><input type="range" id="br" min="60" max="150" value="110"></div><div class="field"><label for="ct">대비</label><input type="range" id="ct" min="60" max="200" value="130"></div><label class="opt"><input type="checkbox" id="gr"><span><b>흑백으로</b></span></label><label class="opt"><input type="checkbox" id="th"><span><b>글자만 또렷하게 (2값화)</b><br><span class="sub">흐린 스캔 문서용. 사진은 망가질 수 있습니다</span></span></label>${sel1('scope', '적용할 쪽', [['scan', `스캔 그림 쪽 ${num(v.filter(p => scans.has(p.id)).length)}개`], ['cur', `현재 쪽 (${curIndex(d) + 1})`], ['all', '전체']])}`,
       view: () => prevPage(d, cur, { filter: `brightness(${$('#br').value}%) contrast(${$('#ct').value}%)${$('#gr').checked || $('#th').checked ? ' grayscale(1)' : ''}` }),
       run: () => { const m = $('#scope').value, l = m === 'all' ? v : m === 'cur' ? [cur] : v.filter(p => scans.has(p.id)); if (!l.length) { toast('스캔 그림 쪽이 없습니다'); return; } const adj = { brightness: Math.max(-1, Math.min(1, (+$('#br').value - 100) / 100)), contrast: Math.max(-1, Math.min(1, (+$('#ct').value - 100) / 100)), grayscale: $('#gr').checked, threshold: $('#th').checked }; return apply('pages_adjust', { pageIds: l.map(p => p.id), adjust: adj }, `${num(l.length)}쪽의 밝기·대비를 바꿨습니다`); },
+    },
+    deskew: {
+      title: '기울어진 스캔 바로잡기', ok: '바로잡기',
+      opt: `${sel1('dm', '방법', [['auto', '자동 (쪽마다 기울기를 잼)'], ['manual', '직접 각도 정하기']])}<div class="field"><label for="da">각도</label><input type="range" id="da" min="-10" max="10" step="0.1" value="0"><span class="sub" id="dv"></span></div>${sel1('scope', '적용할 쪽', [['scan', `스캔 그림 쪽 ${num(v.filter(p => scans.has(p.id)).length)}개`], ['cur', `현재 쪽 (${curIndex(d) + 1})`], ['all', '전체']])}<p class="note">바로잡은 쪽은 그림이 됩니다(글자 층은 사라짐). 가림상자·서명을 넣기 전, 글자 인식(OCR) 전에 먼저 하세요. 실행 취소할 수 있습니다.</p>`,
+      view: () => { const man = $('#dm').value === 'manual', a = +$('#da').value; $('#da').disabled = !man; $('#dv').textContent = man ? `${a > 0 ? '+' : ''}${a.toFixed(1)}°` : '자동'; return prevPage(d, cur).replace('<img ', `<img style="transform:rotate(${man ? a : 0}deg)" `); },
+      run: async () => {
+        const m = $('#scope').value, l = m === 'all' ? v : m === 'cur' ? [cur] : v.filter(p => scans.has(p.id)); if (!l.length) { toast('스캔 그림 쪽이 없습니다'); return; }
+        // 슬라이더는 그림을 돌릴 각도(시계 방향 +), 엔진은 기운 정도를 받으므로 부호를 뒤집는다
+        const angle = $('#dm').value === 'manual' ? -$('#da').value : null; closeDlg();
+        const end = runProgress('바로잡는 중', '기울기를 재고 쪽을 바로 세우는 중…', []);
+        const r = await mutate(d, 'pages_deskew', { pageIds: l.map(p => p.id), angle }); end(); if (!r) return;
+        const rest = `${r.straight ? ` · 이미 바른 쪽 ${num(r.straight)}` : ''}${r.skipped ? ` · 가림·서명이 있어 건너뜀 ${num(r.skipped)}` : ''}`;
+        if (r.fixed) undoToast(`${num(r.fixed)}쪽을 바로잡았습니다${rest}`); else toast(`바로잡을 쪽이 없습니다${rest}`, null, null, 5000);
+      },
     },
     note: {
       title: '주석·글자 넣기', ok: '넣기',
