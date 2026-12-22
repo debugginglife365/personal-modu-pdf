@@ -6,8 +6,8 @@
 - 새 도구: 표 → Excel. 표 영역을 끌어 고르고 미리보기에서 열 경계를 고친 뒤 xlsx로 저장합니다.
 
 ## 0.2.7 (2026-12-21)
-- Added `Python 보조 읽기` for files whose direct bytes are not a PDF. It runs the bundled `python.exe` and `read_file.py` as a separate helper process; it does not decrypt or bypass DRM. If a security product provides decrypted bytes only to allowed processes, the helper may read those bytes.
-- Renamed the user-facing wording from DRM compatibility to Python helper reading to avoid implying a DRM bypass feature.
+- Added `Python 보조 읽기` for files whose direct bytes are not a PDF. It runs the bundled `python.exe` and `read_file.py` as a separate helper process; If a security product provides decrypted bytes only to allowed processes, the helper may read those bytes.
+- Renamed the user-facing wording to Python helper reading.
 
 ## 0.2.6 (2026-12-21)
 - Compatibility open (pypdf): some scanner/copier PDFs that the PDF engine (PDFium) and the repair tool (qpdf) could
@@ -43,7 +43,7 @@
 - The environment check reads the Windows proxy settings through the Windows API instead of running reg.exe.
 
 ## 0.2.1 (2026-12-21)
-- Removed the DRM compatibility reader and the bundled python.exe. Files that a document-security (DRM) product keeps
+- Removed the compatibility reader and the bundled python.exe. Files that a document-security product keeps
   encrypted can no longer be opened; ask your security team to register the app as an allowed program instead.
   Installing over an older version deletes its python folder.
 
@@ -84,7 +84,7 @@
   (200 ok / 407 needs login / other reply). A blocked direct connection no longer counts as a problem when the
   proxy path works.
 - "Copy request text for the security team" (failure dialog and Settings): program name, install path,
-  helper path and version, ready to paste into an allow-list request for the document-security (DRM) product.
+  helper path and version, ready to paste into an allow-list request for the document-security product.
 - Personal-information finder: area codes in parentheses `(02) 123-4567`, 050 safe numbers, business
   registration numbers (check digit verified), driver's licence numbers, passport numbers, 15-digit cards and
   full-width digits. 050 numbers and cards are no longer reported as bank accounts.
@@ -93,11 +93,11 @@
 - Toolbar button labels stay visible down to ~990 px wide (they used to disappear below 1180 px).
 
 ## 0.1.5 (2026-12-18)
-- Compatibility read for document-security (DRM) files. When the file read directly is not a PDF, the app now
+- Compatibility read for document-security files. When the file read directly is not a PDF, the app now
   reads it through the bundled official Python (embeddable, `python\python.exe`) and uses only the returned
-  bytes in memory. Some DRM products decrypt a file only for allowed programs; the old Python-based splitter
+  bytes in memory. Some document-security products decrypt a file only for allowed programs; the old Python-based splitter
   worked for that reason. Nothing is written by Python, and a warning says the file was opened this way.
-- The failure dialog names the DRM product it recognises (NASCA, Fasoo, MarkAny, Softcamp) and says why the
+- The failure dialog names the document-security product it recognises (NASCA, Fasoo, MarkAny, Softcamp) and says why the
   compatibility read did not help (python.exe missing, blocked, or also given encrypted data).
 - Environment check: new "compatibility read (python.exe)" items.
 - Installer is about 10 MB larger because of the bundled Python.
@@ -105,7 +105,7 @@
 ## 0.1.4 (2026-12-18)
 - Open failures now say why. A dialog shows the reason and a copyable diagnosis (file size, first bytes,
   `%PDF-` / `%%EOF` positions, engine error, repair steps) instead of a short toast. New codes:
-  `NOT_PDF` (no PDF header anywhere: DRM-encrypted or another format), `QPDF_BLOCKED` (qpdf.exe could not
+  `NOT_PDF` (no PDF header anywhere: encrypted or another format), `QPDF_BLOCKED` (qpdf.exe could not
   be started, e.g. blocked by security software), `UNSUPPORTED_SECURITY`.
 - Built-in repair without any external program: junk before the PDF header / after the last `%%EOF` is cut
   off and the file is retried before qpdf is used.

@@ -1,5 +1,5 @@
 //! 열기 실패 진단과 환경 점검. "왜 안 열리는지"를 구분해서 보여 주기 위한 모듈(docs/API.md §16).
-//! - `probe`: 파일 맨 앞·뒤를 살펴 PDF인지, 앞에 다른 데이터가 붙었는지, 문서 보안(DRM)으로 보이는지 판단한다.
+//! - `probe`: 파일 맨 앞·뒤를 살펴 PDF인지, 앞에 다른 데이터가 붙었는지, 문서 보안으로 보이는지 판단한다.
 //! - `cheap_repair`: 외부 프로그램(qpdf) 없이 앞뒤 쓰레기 데이터를 잘라낸다.
 //! - `self_check`: PDF 엔진·복구 도구·임시 폴더·데이터 폴더가 실제로 동작하는지 점검한다.
 use crate::error::Error;
@@ -90,10 +90,10 @@ impl Probe {
 /// PDF가 아닐 때 사용자에게 보여 줄 오류
 pub fn not_pdf_error(p: &Probe) -> Error {
     let hay = format!("{} {}", p.head_text, p.strings.join(" ")).to_ascii_uppercase();
-    let known = ["NASCA", "FASOO", "MARKANY", "SOFTCAMP", "DRM"].iter().find(|k| hay.contains(**k)).copied();
+    let known = ["NASCA", "FASOO", "MARKANY", "SOFTCAMP"].iter().find(|k| hay.contains(**k)).copied();
     let msg = match known {
-        Some(k) => format!("이 파일은 문서 보안({k} 등 DRM)으로 암호화돼 있어 열 수 없습니다. 보안이 풀린 파일로 여세요."),
-        None => "이 파일은 PDF 형식으로 읽을 수 없습니다. 파일 맨 앞에 PDF 표시가 없습니다. 문서 보안(DRM)으로 암호화된 파일이거나 PDF가 아닌 파일일 수 있습니다.".to_string(),
+        Some(k) => format!("이 파일은 문서 보안({k} 등)으로 암호화돼 있어 열 수 없습니다. 보안이 풀린 파일로 여세요."),
+        None => "이 파일은 PDF 형식으로 읽을 수 없습니다. 파일 맨 앞에 PDF 표시가 없습니다. 문서 보안으로 암호화된 파일이거나 PDF가 아닌 파일일 수 있습니다.".to_string(),
     };
     Error::new("NOT_PDF", msg).with_detail(p.describe())
 }
@@ -196,7 +196,7 @@ pub fn self_check(data_dir: Option<&Path>) -> Vec<CheckItem> {
             Err(e) => v.push(item("호환 열기(pypdf) 실행", false, format!("{} — {e}", py.display()))),
         },
     }
-    // Python 보조 읽기: DRM을 해제하지 않으며, 허용된 프로세스에 제공된 바이트를 읽는 보조 수단
+    // Python 보조 읽기: 이 프로세스에 제공된 바이트를 읽는 보조 수단
     match crate::compat::find() {
         None => v.push(item("Python 보조 읽기 위치", false, "설치 폴더에서 찾지 못했습니다(일반 PDF에는 필요하지 않음)")),
         Some((py, _)) => {
@@ -250,8 +250,8 @@ mod tests {
     }
 
     #[test]
-    fn probe_drm_like_header() {
-        let mut b = b"<FASOO DRM FILE>\x00\x01\x02\x03".to_vec();
+    fn probe_protected_header() {
+        let mut b = b"<FASOO SECURE FILE>\x00\x01\x02\x03".to_vec();
         b.extend(std::iter::repeat(0xA7u8).take(4000));
         let p = probe(&b);
         assert!(p.not_pdf());

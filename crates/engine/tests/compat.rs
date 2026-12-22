@@ -12,15 +12,15 @@ fn find_python() -> Option<PathBuf> {
 fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("modupdf-compat-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); d.join(name) }
 
 #[test]
-fn helper_reads_allowed_bytes_without_calling_it_drm_support() {
+fn helper_reads_allowed_bytes() {
     let Some(py) = find_python() else { eprintln!("Python 없음: 건너뜀"); return; };
-    let drm = tmp("drm.pdf"); std::fs::write(&drm, b"<protected bytes>").unwrap();
+    let locked = tmp("locked.pdf"); std::fs::write(&locked, b"<protected bytes>").unwrap();
     let real = tmp("real.pdf"); std::fs::write(&real, diag::tiny_pdf()).unwrap();
     let script = tmp("reader.py");
     std::fs::write(&script, format!("import sys\nsys.stdout.buffer.write(open(r'{}','rb').read())\n", real.display())).unwrap();
     std::env::set_var("MODUPDF_PYTHON", &py); std::env::set_var("MODUPDF_PYREAD", &script);
     let mut s = Session::new();
-    let r = s.open_documents(&[drm], &HashMap::new());
+    let r = s.open_documents(&[locked], &HashMap::new());
     assert!(r.failed.is_empty(), "{:?}", r.failed); assert_eq!(r.opened.len(), 1);
     assert!(s.last_open_compat); assert!(r.warnings.iter().any(|w| w.message.contains("Python 보조 읽기")));
 }

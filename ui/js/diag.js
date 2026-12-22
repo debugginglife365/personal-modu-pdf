@@ -13,7 +13,7 @@ export async function copyText(t) {
 }
 
 const HINT = {
-  NOT_PDF: '같은 파일을 메모장으로 열었을 때 맨 앞이 %PDF- 가 아니면 PDF가 아니거나 보안 제품이 파일 내용을 가린 상태일 수 있습니다. 환경 점검의 Python 보조 읽기는 DRM을 해제하지 않습니다.',
+  NOT_PDF: '같은 파일을 메모장으로 열었을 때 맨 앞이 %PDF- 가 아니면 PDF가 아니거나 보안 제품이 파일 내용을 가린 상태일 수 있습니다.',
   QPDF_BLOCKED: '보안 프로그램이 복구 도구(qpdf.exe)의 실행을 막았을 수 있습니다. 아래 "환경 점검"에서 qpdf 위치와 실행 결과를 확인하세요.',
   CORRUPT: '같은 파일이 Edge나 Chrome에서 열린다면 아래 진단 내용을 알려 주세요. 원인을 좁히는 데 쓰입니다.',
   UNSUPPORTED_SECURITY: '문서 보안 프로그램이 건 암호화일 수 있습니다. 보안이 풀린 파일을 받아야 합니다.',

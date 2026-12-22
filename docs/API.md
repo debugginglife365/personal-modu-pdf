@@ -25,7 +25,7 @@
 | PASSWORD_WRONG | 암호 틀림 | 다시 입력 |
 | FILE_NOT_FOUND / IO | 파일 없음·읽기쓰기 실패 | 메시지 표시 |
 | CORRUPT | 손상돼 복구도 실패(`detail`에 단계별 진단) | 실패 화면에 진단 표시 |
-| NOT_PDF | 파일 어디에도 `%PDF-`가 없음(DRM 암호화·다른 형식) | 실패 화면에 맨 앞 바이트 표시 |
+| NOT_PDF | 파일 어디에도 `%PDF-`가 없음(문서 암호화·다른 형식) | 실패 화면에 맨 앞 바이트 표시 |
 | QPDF_BLOCKED | 복구 도구(qpdf.exe) 실행이 막힘(보안 프로그램 등) | 실패 화면 + 환경 점검 안내 |
 | UNSUPPORTED_SECURITY | PDF 엔진이 지원하지 않는 보안 방식 | 메시지 표시 |
 | PATH_NOT_ALLOWED | 사용자가 고르지 않은 경로 | 버그. 대화상자부터 거치게 |
@@ -362,9 +362,9 @@ type Settings = {
 
 `self_check` 는 PDF 열기 점검 뒤에 이름이 `업데이트용 · `으로 시작하는 항목(GitHub DNS, 443 직접 연결, Windows 프록시 설정)을 덧붙인다. UI는 이 항목의 실패를 PDF 열기 경고와 따로 센다. `update_check`/`update_download` 의 NETWORK 오류 메시지는 원인 사슬(`A ← B ← C`)을 포함한다.
 
-Python 보조 읽기(0.2.7): 직접 읽은 바이트가 PDF가 아니면 동봉 `python\\python.exe`와 `read_file.py`를 별도 프로세스로 실행해 내용을 다시 읽는다. DRM을 해제하거나 우회하지 않으며, 보안 제품이 허용된 프로세스에 복호화된 내용을 제공하는 경우에만 결과적으로 열릴 수 있다. 원본 경로는 Python에 넘기며, Python은 파일 내용을 표준 출력으로 반환하고 원본을 변경하지 않는다. 성공하면 `warnings`에 Python 보조 읽기 안내가 붙고, 실패하면 `NOT_PDF` 진단에 이유가 추가된다.
+Python 보조 읽기(0.2.7): 직접 읽은 바이트가 PDF가 아니면 동봉 `python\\python.exe`와 `read_file.py`를 별도 프로세스로 실행해 내용을 다시 읽는다. 보안 제품이 해당 프로세스의 읽기를 허용하는 경우에만 열릴 수 있다. 원본 경로는 Python에 넘기며, Python은 파일 내용을 표준 출력으로 반환하고 원본을 변경하지 않는다. 성공하면 `warnings`에 Python 보조 읽기 안내가 붙고, 실패하면 `NOT_PDF` 진단에 이유가 추가된다.
 
-호환 열기(0.2.6): `open_documents` 에서 PDF 엔진이 `CORRUPT` 로 못 열고 앞뒤 쓰레기 제거·qpdf 복구도 실패하면, 마지막으로 `pyfix::rewrite`(동봉 `python\python.exe -I pdf_rewrite.py <임시 입력> <임시 출력>`, 암호는 표준 입력)로 pypdf가 다시 쓴 PDF를 연다. 성공하면 `warnings` 에 "호환 열기(pypdf)" 안내가 붙고, 다시 쓴 문서는 암호가 풀린 상태로 다룬다. 실패하면 `CORRUPT` 의 `detail` 에 단계별 이유가 덧붙는다. 원본 경로는 Python에 넘기지 않는다(문서 보안(DRM) 복호화 용도가 아님). 개발·시험용 환경 변수 `MODUPDF_PYTHON`/`MODUPDF_PYREWRITE`. `self_check` 에 "호환 열기(pypdf)" 항목이 추가된다.
+호환 열기(0.2.6): `open_documents` 에서 PDF 엔진이 `CORRUPT` 로 못 열고 앞뒤 쓰레기 제거·qpdf 복구도 실패하면, 마지막으로 `pyfix::rewrite`(동봉 `python\python.exe -I pdf_rewrite.py <임시 입력> <임시 출력>`, 암호는 표준 입력)로 pypdf가 다시 쓴 PDF를 연다. 성공하면 `warnings` 에 "호환 열기(pypdf)" 안내가 붙고, 다시 쓴 문서는 암호가 풀린 상태로 다룬다. 실패하면 `CORRUPT` 의 `detail` 에 단계별 이유가 덧붙는다. 원본 경로는 Python에 넘기지 않는다. 개발·시험용 환경 변수 `MODUPDF_PYTHON`/`MODUPDF_PYREWRITE`. `self_check` 에 "호환 열기(pypdf)" 항목이 추가된다.
 
 0.1.6: `app_info` 에 `exe`(실행 파일 경로)가 추가됐다. `self_check` 의 "업데이트용" 항목에 Windows가 알려 준 프록시와 `CONNECT github.com:443` 결과가 들어간다. 업데이트 확인·내려받기는 `netproxy::proxy_for_url`(WinHTTP: PAC·자동 감지·고정)로 얻은 프록시를 쓴다.
 

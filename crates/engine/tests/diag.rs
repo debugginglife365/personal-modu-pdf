@@ -8,8 +8,8 @@ fn pdf() -> Vec<u8> {
 }
 
 #[test]
-fn drm_like_file_is_reported_as_not_pdf_with_clues() {
-    let mut b = b"<FASOO DRM FILE>\x00\x01".to_vec();
+fn protected_file_is_reported_as_not_pdf_with_clues() {
+    let mut b = b"<FASOO SECURE FILE>\x00\x01".to_vec();
     b.extend(std::iter::repeat(0xA7u8).take(6000));
     let mut s = Session::new();
     let e = s.open_bytes("secret.pdf", b, None).unwrap_err();
@@ -50,7 +50,7 @@ fn truncated_file_failure_explains_each_step() {
 fn open_failures_carry_detail_in_open_documents() {
     let dir = std::env::temp_dir().join(format!("modupdf-diag-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let p = dir.join("drm.pdf");
+    let p = dir.join("locked.pdf");
     std::fs::write(&p, b"NOTAPDF".repeat(500)).unwrap();
     let mut s = Session::new();
     let r = s.open_documents(&[p.clone()], &Default::default());

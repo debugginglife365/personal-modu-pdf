@@ -118,7 +118,7 @@ impl Session {
     /// 바이트로 열기. 손상이면 qpdf로 복구해 다시 시도한다. 반환: (source id, 복구 여부)
     pub fn add_source(&mut self, name: &str, path: Option<PathBuf>, bytes: Vec<u8>, password: Option<&str>) -> Result<u32> {
         let pdf = pdfium()?;
-        // PDF 머리글이 파일 어디에도 없으면 엔진에 넘기기 전에 알려 준다(문서 보안(DRM) 암호화 등)
+        // PDF 머리글이 파일 어디에도 없으면 엔진에 넘기기 전에 알려 준다(문서 보안 암호화 등)
         let probe = diag::probe(&bytes);
         if probe.not_pdf() {
             return Err(diag::not_pdf_error(&probe));

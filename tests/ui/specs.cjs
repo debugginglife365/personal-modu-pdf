@@ -359,10 +359,10 @@ test('31 웹뷰 기본 단축키(F5·Ctrl+P·Ctrl+W 등)는 앱 동작으로 바
 
 test('32 열기 실패: 이유·진단을 화면에 보여 주고 복사·환경 점검으로 이어짐', async c => run(c, {}, async app => {
   const { page } = app;
-  await page.evaluate(() => window.__modupdf.openPaths(['/t/drm-file.pdf']));
+  await page.evaluate(() => window.__modupdf.openPaths(['/t/sealed-file.pdf']));
   await page.waitForSelector('#modal >> text=파일을 열지 못했습니다');
   const txt = await page.locator('#modal').innerText();
-  assert.match(txt, /drm-file\.pdf/); assert.match(txt, /문서 보안\(DRM\)/); assert.match(txt, /FASOO/); assert.match(txt, /메모장/);
+  assert.match(txt, /sealed-file\.pdf/); assert.match(txt, /문서 보안/); assert.match(txt, /FASOO/); assert.match(txt, /메모장/);
   assert.ok(await page.locator('#modal .diag').count() === 1);
   // 보안팀 요청 문구는 0.2.6에서 뺐다(버튼·안내 모두)
   assert.strictEqual(await page.locator('#modal button:has-text("보안팀")').count(), 0);

@@ -1,6 +1,5 @@
 //! Python 보조 읽기: 동봉한 Python 프로세스로 파일 내용을 읽는다.
-//! DRM을 해제하거나 우회하지 않으며, 보안 제품이 허용된 프로세스에 복호화된
-//! 내용을 제공하는 경우에만 결과적으로 PDF를 읽을 수 있다.
+//! 보안 제품이 해당 프로세스의 읽기를 허용하는 경우에만 내용이 읽힌다.
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
