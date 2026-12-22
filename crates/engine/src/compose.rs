@@ -94,12 +94,14 @@ pub struct Composer<'s> {
     font_warned: bool,
     /// 이번에 써 넣을 글자 전부(글꼴은 이 글자만 담는다)
     chars: BTreeSet<char>,
+    /// 끝낸 쪽 수. 문서의 쪽 수가 이보다 많으면 그 뒤는 미리 복사해 둔 원본 쪽이다.
+    done: usize,
 }
 
 impl<'s> Composer<'s> {
     pub fn new(sess: &'s Session, pages: &[&Page], opts: &ComposeOpts) -> Result<Self> {
         let doc = pdfium()?.create_new_pdf()?;
-        Ok(Composer { sess, doc, fonts: [None, None], imgs: HashMap::new(), warnings: vec![], font_warned: false, chars: used_chars(pages, opts) })
+        Ok(Composer { sess, doc, fonts: [None, None], imgs: HashMap::new(), warnings: vec![], font_warned: false, chars: used_chars(pages, opts), done: 0 })
     }
 
     fn font(&mut self, bold: bool) -> Result<PdfFontToken> {
@@ -128,19 +130,41 @@ impl<'s> Composer<'s> {
         Ok(t)
     }
 
+    /// 같은 원본에서 이어지는 쪽을 한 번에 복사한다. 한 장씩 복사하면 PDFium이 함께 쓰던 글꼴·그림을
+    /// 쪽마다 새로 담아 파일이 몇 배로 커진다. `skip_adjusted`: 보정 쪽은 그림으로 따로 넣으므로 묶지 않는다.
+    pub fn preload(&mut self, rest: &[&Page], skip_adjusted: bool) -> Result<()> {
+        if self.doc.pages().len() as usize > self.done {
+            return Ok(());
+        }
+        let mut source = None;
+        let mut list: Vec<u32> = vec![];
+        let mut seen = std::collections::HashSet::new();
+        for p in rest {
+            let PageSrc::Source { source: id, page } = p.src else { break };
+            // 같은 쪽이 두 번 나오면 내용이 공유돼 한쪽 편집이 번질 수 있어 묶음을 끊는다
+            if (skip_adjusted && p.adjust.is_some()) || *source.get_or_insert(id) != id || !seen.insert(page) {
+                break;
+            }
+            list.push(page as u32 + 1);
+        }
+        let Some(id) = source else { return Ok(()) };
+        let src = self.sess.sources.get(&id).ok_or_else(|| Error::internal("원본 파일이 닫혔습니다"))?;
+        let range = list.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",");
+        let at = self.doc.pages().len();
+        self.doc.pages_mut().copy_pages_from_document(&src.doc, &range, at)?;
+        Ok(())
+    }
+
     pub fn page_count(&self) -> usize {
         self.doc.pages().len() as usize
     }
 
     /// 쪽 하나를 끝에 붙인다. `number`는 (표시 번호, 전체 쪽 수).
     pub fn append(&mut self, page: &Page, opts: &ComposeOpts, number: (i64, usize)) -> Result<()> {
-        let idx = self.doc.pages().len();
-        match page.src {
-            PageSrc::Source { source, page: pi } => {
-                let src = self.sess.sources.get(&source).ok_or_else(|| Error::internal("원본 파일이 닫혔습니다"))?;
-                self.doc.pages_mut().copy_page_from_document(&src.doc, pi as i32, idx)?;
-            }
-            PageSrc::Blank { w_pt, h_pt } => {
+        self.preload(&[page], false)?;
+        let idx = self.done as _;
+        if (self.doc.pages().len() as usize) <= self.done {
+            if let PageSrc::Blank { w_pt, h_pt } = page.src {
                 self.doc.pages_mut().create_page_at_end(PdfPagePaperSize::Custom(PdfPoints::new(w_pt), PdfPoints::new(h_pt)))?;
             }
         }
@@ -187,6 +211,7 @@ impl<'s> Composer<'s> {
             p.boundaries_mut().set_crop(PdfRect::new_from_values(b, l, t, rr))?;
         }
         p.set_rotation(rot_from_deg((r0 + page.rot) % 360));
+        self.done += 1;
         Ok(())
     }
 
@@ -196,6 +221,7 @@ impl<'s> Composer<'s> {
         let mut obj = PdfPageImageObject::new_from_jpeg_reader(&self.doc, std::io::Cursor::new(jpeg.to_vec()))?;
         obj.apply_matrix(PdfMatrix::new(w_pt, 0.0, 0.0, h_pt, 0.0, 0.0))?;
         p.objects_mut().add_image_object(obj)?;
+        self.done += 1;
         Ok(())
     }
 
@@ -356,6 +382,7 @@ pub fn compose_pages(sess: &Session, pages: &[&Page], opts: &ComposeOpts) -> Res
     let total = pages.len();
     let start = opts.page_numbers.map(|n| n.start_at).unwrap_or(1);
     for (i, p) in pages.iter().enumerate() {
+        c.preload(&pages[i..], false)?;
         c.append(p, opts, (start + i as i64, total))?;
     }
     Ok((c.doc, c.warnings))

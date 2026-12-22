@@ -419,3 +419,21 @@ fn added_text_embeds_only_used_characters() {
     let g = render_gray(&s, d.id, d.pages[0].id, 1.0, true);
     assert!(ink(&g, &Rect::new(0.1, 0.5, 0.4, 0.04)) > 0.05, "글자가 그려지지 않음");
 }
+
+#[test]
+fn shared_font_is_not_duplicated_per_page() {
+    let pages: Vec<Vec<&str>> = (0..10).map(|_| vec!["모두의 PDF 글꼴 공유 시험"]).collect();
+    let src = text_pdf(&pages);
+    let before = src.len() as u64;
+    let mut s = Session::new();
+    let d = open(&mut s, "a.pdf", src);
+    // 순서를 섞어도(뒤쪽을 앞으로) 공유가 유지돼야 한다
+    let last = d.pages[9].id;
+    s.pages_move(d.id, &[last], Some(d.pages[0].id)).unwrap();
+    let dir = tmpdir();
+    let out = dir.path().join("o.pdf");
+    s.save_document(d.id, &out, &SaveOptions::default(), None, &|_, _| {}).unwrap();
+    let after = std::fs::metadata(&out).unwrap().len();
+    println!("원본 {before} bytes -> 저장 {after} bytes");
+    assert!(after < before * 3 / 2, "글꼴 중복: {before} -> {after}");
+}

@@ -111,9 +111,11 @@ impl Session {
             let copts = ComposeOpts { flatten_forms: opts.flatten_forms && !opts.strip_annotations, strip_annotations: opts.strip_annotations, watermark: opts.watermark.as_ref(), page_numbers: opts.page_numbers.as_ref() };
             let mut c = Composer::new(self, &pages.iter().collect::<Vec<_>>(), &copts)?;
             let mut imgs: Vec<ImgPage> = vec![];
+            let all: Vec<&Page> = pages.iter().collect();
             for (i, p) in pages.iter().enumerate() {
+                c.preload(&all[i..], false)?;
                 c.append(p, &copts, (start + i as i64, total))?;
-                let idx = c.doc.pages().len() - 1;
+                let idx = (i as u32) as _;
                 let (img, w_pt, h_pt) = Self::render_composed_page(&c.doc, idx, dpi, p.adjust.as_ref())?;
                 let gray = p.adjust.map(|a| a.grayscale || a.threshold).unwrap_or(false);
                 let (jpeg, wpx, hpx) = if gray {
@@ -151,6 +153,7 @@ impl Session {
         } else {
             let copts = ComposeOpts { flatten_forms: opts.flatten_forms && !opts.strip_annotations, strip_annotations: opts.strip_hidden || opts.strip_annotations, watermark: opts.watermark.as_ref(), page_numbers: opts.page_numbers.as_ref() };
             let mut c = Composer::new(self, &pages.iter().collect::<Vec<_>>(), &copts)?;
+            let all: Vec<&Page> = pages.iter().collect();
             for (i, p) in pages.iter().enumerate() {
                 if let Some(a) = &p.adjust {
                     let mut p2 = p.clone();
@@ -159,6 +162,7 @@ impl Session {
                     let (img, w_pt, h_pt) = Self::render_composed_page(&tmp, 0, dpi, Some(a))?;
                     c.append_raster(&encode(&img, Fmt::Jpg, quality)?, w_pt, h_pt)?;
                 } else {
+                    c.preload(&all[i..], true)?;
                     c.append(p, &copts, (start + i as i64, total))?;
                 }
                 progress(i + 1, total);
