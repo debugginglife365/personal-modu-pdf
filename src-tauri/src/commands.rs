@@ -136,7 +136,12 @@ pub async fn open_documents(app: AppHandle, state: S<'_>, paths: Vec<String>, pa
         }
     }
     let pw: HashMap<String, String> = passwords.unwrap_or_default().into_iter().map(|(k, v)| (std::path::absolute(&k).map(|p| p.display().to_string()).unwrap_or(k), v)).collect();
-    let mut r = lock(&state.session)?.open_documents(&checked, &pw);
+    // 실행할 때 미리 열어 둔 것과 같은 요청이면 그 결과를 쓴다(다시 읽지 않는다)
+    let pre = lock(&state.preopen)?.take_if(|p| pw.is_empty() && p.paths == checked);
+    let mut r = match pre.and_then(|p| p.job.join().ok()) {
+        Some(r) => r,
+        None => lock(&state.session)?.open_documents(&checked, &pw),
+    };
     r.failed.extend(failed);
     for w in &r.warnings {
         emit(&app, "doc-warning", serde_json::json!({"docId": w.doc_id, "message": w.message}));

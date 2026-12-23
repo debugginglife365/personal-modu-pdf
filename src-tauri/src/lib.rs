@@ -37,6 +37,15 @@ pub fn run() {
             }
             if !launched.is_empty() {
                 // 화면이 준비되면 take_launch_paths로 가져간다(이벤트로 또 보내면 같은 파일이 두 번 열린다)
+                // 화면이 뜨는 시간과 파일 읽는 시간이 더해지지 않게 지금부터 연다
+                let paths: Vec<_> = launched.iter().filter_map(|p| st.allow.lock().unwrap().check_read(p).ok()).collect();
+                let (app2, list) = (app.handle().clone(), paths.clone());
+                let job = std::thread::spawn(move || {
+                    let st = app2.state::<AppState>();
+                    let mut session = st.session.lock().unwrap();
+                    session.open_documents(&list, &Default::default())
+                });
+                *st.preopen.lock().unwrap() = Some(state::Preopen { paths, job });
                 *st.launch_paths.lock().unwrap() = launched;
             }
             // 작은 화면(1366x768, 배율 125% 등)에서 창이 작업 영역보다 커져 아래 버튼이 잘리지 않도록 시작 크기를 화면에 맞춘다.

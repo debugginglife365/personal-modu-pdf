@@ -1,6 +1,7 @@
 //! 앱 전체 상태: 세션, 허용 경로 목록, 보관함, 설정.
 use modupdf_engine::error::{Error, Result};
 use modupdf_engine::settings::{self, Settings};
+use modupdf_engine::types::OpenResult;
 use modupdf_engine::vault::{self, Vault};
 use modupdf_engine::Session;
 use std::collections::HashSet;
@@ -53,6 +54,11 @@ impl Allow {
     }
 }
 
+pub struct Preopen {
+    pub paths: Vec<PathBuf>,
+    pub job: std::thread::JoinHandle<OpenResult>,
+}
+
 pub struct AppState {
     pub session: Mutex<Session>,
     pub allow: Mutex<Allow>,
@@ -60,6 +66,8 @@ pub struct AppState {
     pub settings_path: Option<PathBuf>,
     pub settings: Mutex<Settings>,
     pub launch_paths: Mutex<Vec<String>>,
+    /// 실행 인자로 받은 파일을 화면이 뜨는 동안 미리 여는 작업
+    pub preopen: Mutex<Option<Preopen>>,
     pub pending_update: Mutex<Option<tauri_plugin_updater::Update>>,
     pub pending_bytes: Mutex<Option<Vec<u8>>>,
 }
@@ -76,6 +84,7 @@ impl AppState {
             settings_path: sp,
             settings: Mutex::new(st),
             launch_paths: Mutex::new(vec![]),
+            preopen: Mutex::new(None),
             pending_update: Mutex::new(None),
             pending_bytes: Mutex::new(None),
         }
