@@ -77,6 +77,8 @@
     pages_reverse: a => { const d = D(a.docId); snap(d); const v = vis(d).reverse(); let k = 0; d.pages = d.pages.map(p => p.deleted ? p : v[k++]); return state(d); },
     pages_insert_blank: a => { const d = D(a.docId); snap(d); const ps = Array.from({ length: a.count || 1 }, () => mkPage()); insertAt(d, a.beforePageId, ps); return { ...state(d), doc: state(d), newPageIds: ps.map(p => p.id) }; },
     pages_insert_from_doc: a => { const d = D(a.docId), s = D(a.fromDocId); snap(d); const ps = vis(s).map(p => ({ ...clone(p), id: F.nextPage++ })); insertAt(d, a.beforePageId, ps); return { ...state(d), doc: state(d), newPageIds: ps.map(p => p.id) }; },
+    pages_copy: a => { const s = D(a.docId); F.clip = clone(vis(s).filter(p => a.pageIds.includes(p.id))); return { count: F.clip.length, shared: false }; },
+    pages_paste: a => { const d = D(a.docId); if (!F.clip) throw { code: 'CLIPBOARD_EMPTY', message: '붙여 넣을 쪽이 없습니다' }; snap(d); const ps = F.clip.map(p => ({ ...clone(p), id: F.nextPage++ })); insertAt(d, a.beforePageId, ps); return { ...state(d), doc: state(d), newPageIds: ps.map(p => p.id), failed: [] }; },
     pages_insert_files: a => { const d = D(a.docId); snap(d); const ps = a.paths.flatMap(() => [mkPage(), mkPage()]); insertAt(d, a.beforePageId, ps); return { ...state(d), doc: state(d), newPageIds: ps.map(p => p.id), failed: [] }; },
     pages_crop: a => { const d = D(a.docId); snap(d); a.pageIds.forEach(i => { find(d, i).crop = a.crop; }); return state(d); },
     pages_adjust: a => { const d = D(a.docId); snap(d); a.pageIds.forEach(i => { find(d, i).adjust = a.adjust; }); return state(d); },

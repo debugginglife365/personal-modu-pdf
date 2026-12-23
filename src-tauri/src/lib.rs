@@ -134,6 +134,8 @@ pub fn run() {
             commands::pages_insert_blank,
             commands::pages_insert_from_doc,
             commands::pages_insert_files,
+            commands::pages_copy,
+            commands::pages_paste,
             commands::pages_crop,
             commands::pages_adjust,
             commands::undo,

@@ -675,4 +675,29 @@ test('90 표 → Excel: 영역 끌기, 열 경계 넣기, 저장 / Office 변환
   assert.strictEqual(await cnt(app, 'doc_to_docx'), 1); assert.strictEqual(await cnt(app, 'doc_to_pptx'), 1);
 }));
 
+test('15 썸네일 Ctrl·Shift 선택과 다른 문서에 복사·붙여넣기', async c => run(c, {}, async app => {
+  const { page } = app; await openMany(app, ['a.pdf', 'b.pdf']);
+  const sel = () => page.locator('.sthumb.sel').count();
+  const n = await page.locator('.sthumb').count();
+  await page.click('.sthumb >> nth=0'); assert.strictEqual(await sel(), 1);
+  await page.click('.sthumb >> nth=2', { modifiers: ['Control'] }); assert.strictEqual(await sel(), 2);
+  await page.click('.sthumb >> nth=2', { modifiers: ['Control'] }); assert.strictEqual(await sel(), 1);
+  await page.click('.sthumb >> nth=0');
+  await page.click('.sthumb >> nth=2', { modifiers: ['Shift'] }); assert.strictEqual(await sel(), 3);
+  await page.keyboard.press('Control+c'); await sleep(200);
+  await page.click('.tab >> nth=0'); await sleep(200);
+  const before = await page.locator('.sthumb').count();
+  await page.keyboard.press('Control+v'); await sleep(300);
+  assert.strictEqual(await page.locator('.sthumb').count(), before + 3);
+  assert.strictEqual(await sel(), 3);
+  assert.deepStrictEqual(await page.locator('.sthumb.sel').evaluateAll(a => a.map(x => +x.dataset.idx)), [before, before + 1, before + 2]);
+  assert.ok(n >= 3);
+  await page.keyboard.press('Delete'); await sleep(300);
+  assert.strictEqual(await page.locator('.sthumb').count(), before);
+  await page.keyboard.press('F6'); await sleep(200);
+  await page.keyboard.press('Control+a'); await page.keyboard.press('Control+c'); await sleep(200);
+  await page.keyboard.press('Control+v'); await sleep(300);
+  assert.strictEqual(await page.locator('.card').count(), before * 2);
+}));
+
 module.exports = T;

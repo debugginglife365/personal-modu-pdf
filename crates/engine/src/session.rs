@@ -60,6 +60,8 @@ pub struct Session {
     /// 마지막 열기가 호환 열기(pypdf)로 이루어졌는지
     pub last_open_pypdf: bool,
     pub last_open_compat: bool,
+    /// 복사한 쪽(원본 탭을 닫아도 붙여 넣을 수 있게 source를 붙잡는다)
+    pub clip: Option<crate::clip::Clip>,
 }
 
 const UNDO_LIMIT: usize = 100;
@@ -87,6 +89,7 @@ impl Session {
             claude_base: crate::ocr::CLAUDE_BASE.to_string(),
             last_open_pypdf: false,
             last_open_compat: false,
+            clip: None,
         }
     }
 
@@ -342,6 +345,7 @@ impl Session {
             .docs
             .values()
             .flat_map(|d| d.pages.iter().chain(d.undo.iter().flatten()).chain(d.redo.iter().flatten()))
+            .chain(self.clip.iter().flat_map(|c| c.pages.iter()))
             .filter_map(|p| if let PageSrc::Source { source, .. } = p.src { Some(source) } else { None })
             .collect();
         self.sources.retain(|k, _| used.contains(k));
@@ -600,7 +604,7 @@ impl Session {
         Ok((self.state(id)?, ids))
     }
 
-    fn insert_pages(&mut self, id: u32, before: Option<u64>, new: Vec<Page>) -> Result<()> {
+    pub(crate) fn insert_pages(&mut self, id: u32, before: Option<u64>, new: Vec<Page>) -> Result<()> {
         self.edit(id, |pages| {
             let at = match before {
                 Some(b) => pages.iter().position(|p| p.id == b).ok_or_else(|| Error::no_page(b))?,
@@ -625,15 +629,17 @@ impl Session {
                 None => d.pages.clone(),
             }
         };
-        let src_pages: Vec<Page> = src_pages.into_iter().filter(|p| !p.deleted).collect();
-        let mut new = vec![];
-        for mut p in src_pages {
+        self.insert_copies(id, before, src_pages.into_iter().filter(|p| !p.deleted).collect())
+    }
+
+    /// 쪽을 새 id로 복제해 넣는다
+    pub(crate) fn insert_copies(&mut self, id: u32, before: Option<u64>, mut new: Vec<Page>) -> Result<(DocState, Vec<u64>)> {
+        for p in new.iter_mut() {
             p.id = self.new_id();
             for o in p.overlays.iter_mut() {
                 let nid = self.new_id();
                 o.set_id(nid);
             }
-            new.push(p);
         }
         let ids: Vec<u64> = new.iter().map(|p| p.id).collect();
         self.insert_pages(id, before, new)?;

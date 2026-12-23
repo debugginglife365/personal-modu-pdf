@@ -6,7 +6,7 @@ export const isPut = (m = S.mode) => m === 'sign' || m === 'insert';
 export const S = {
   docs: [], active: null, mode: 'viewer', prevMode: null, launchPending: true, opening: 0,
   zoom: 1, fit: 'width', fitMax: null, tool: 'select', space: false,
-  side: true, sideTab: 'thumb', thumb: 126,
+  sideFocus: false, side: true, sideTab: 'thumb', thumb: 126,
   sel: null,                 // 선택한 오버레이 {docId,pageId,id}
   maskColor: '#000000', find: null,
   settings: { checkUpdatesOnStart: true, theme: 'system', viewMode: 'continuous', defaultDpi: 200, ocr: { engine: 'windows', localBaseUrl: 'http://localhost:11434', localModel: '', claudeModel: 'claude-sonnet-5-5' }, recentFiles: [] },

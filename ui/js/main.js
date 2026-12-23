@@ -19,7 +19,7 @@ import { dlgOcr, loadEngines } from './ocr.js';
 import { dlgSettings, dlgHelp, dlgReleases, applyTheme, toggleTheme, themeTip, privacy } from './settings.js';
 import { initUpdates, checkUpdate, renderUpdate, toggleUpdate, upNow, upLater, upRestart, titleLabel } from './update.js';
 import { initShortcuts } from './shortcuts.js';
-import { openPaths, pickAndOpen, openRecent, closeTab, undo, redo, rotate, delPages, dupPages, insertBlank, reversePages, insertFilesAt, addHere } from './docs.js';
+import { openPaths, pickAndOpen, openRecent, closeTab, undo, redo, rotate, delPages, dupPages, insertBlank, reversePages, insertFilesAt, addHere, copyPages, pastePages } from './docs.js';
 import { onProgress } from './progress.js';
 import { onOcrProgress } from './ocr.js';
 
@@ -210,7 +210,7 @@ function contextFor(x, y, el) {
   if (S.mode === 'organize') {
     if (card) { const id = +card.dataset.card; if (!d.sel.has(id)) { d.anchor = id; setSel([id], id); } }
     const n = d.sel.size;
-    showMenu(x, y, [['크게 보기', () => openInViewer(d.focus), 'Enter', !n], null, ['오른쪽으로 회전', () => rotate(90), 'R', !n], ['왼쪽으로 회전', () => rotate(-90), 'Shift+R', !n], ['복제', dupPages, 'Ctrl+D', !n], ['선택한 쪽만 새 파일로', A.extract, '', !n], ['여기 뒤에 파일 끼워 넣기', addHere], ['여기 뒤에 빈 쪽 넣기', insertBlank], null, ['전체 선택', A.selAll, 'Ctrl+A'], ['삭제', () => delPages(), 'Delete', !n]]);
+    showMenu(x, y, [['크게 보기', () => openInViewer(d.focus), 'Enter', !n], null, ['오른쪽으로 회전', () => rotate(90), 'R', !n], ['왼쪽으로 회전', () => rotate(-90), 'Shift+R', !n], ['복사', copyPages, 'Ctrl+C', !n], ['붙여넣기', pastePages, 'Ctrl+V'], ['복제', dupPages, 'Ctrl+D', !n], ['선택한 쪽만 새 파일로', A.extract, '', !n], ['여기 뒤에 파일 끼워 넣기', addHere], ['여기 뒤에 빈 쪽 넣기', insertBlank], null, ['전체 선택', A.selAll, 'Ctrl+A'], ['삭제', () => delPages(), 'Delete', !n]]);
     return true;
   }
   const obj = el.closest('.obj'), ob = obj?.closest('.pbox');
@@ -225,7 +225,9 @@ function contextFor(x, y, el) {
   if (th || box) {
     const i = th ? +th.dataset.idx : +box.dataset.idx; const p = vis(d)[i]; if (!p) return false;
     setCur(d, p.id); syncCur();
-    showMenu(x, y, [['오른쪽으로 회전', () => rotate(90), 'R'], ['왼쪽으로 회전', () => rotate(-90), 'Shift+R'], ['이 쪽 삭제', () => delPages([p.id])], null, ['페이지 정리에서 보기', () => { d.sel = new Set([p.id]); d.focus = d.anchor = p.id; setMode('organize'); }, 'F6'], ['인쇄', dlgPrint, 'Ctrl+P']]);
+    if (th) { S.sideFocus = true; if (!d.sel.has(p.id)) { d.anchor = p.id; setSel([p.id], p.id); } }
+    const many = th && d.sel.size > 1 ? [...d.sel] : null;
+    showMenu(x, y, [...(th ? [['복사', copyPages, 'Ctrl+C'], ['붙여넣기', pastePages, 'Ctrl+V'], null] : []), ['오른쪽으로 회전', () => rotate(90), 'R'], ['왼쪽으로 회전', () => rotate(-90), 'Shift+R'], [many ? `선택한 ${many.length}쪽 삭제` : '이 쪽 삭제', () => delPages(many || [p.id])], null, ['페이지 정리에서 보기', () => { d.sel = new Set([p.id]); d.focus = d.anchor = p.id; setMode('organize'); }, 'F6'], ['인쇄', dlgPrint, 'Ctrl+P']]);
     return true;
   }
   return false;
@@ -255,7 +257,7 @@ const A = {
   vaultDel, vaultClear, releases: () => { S.update.open = false; renderUpdate(); dlgReleases(); },
   showUpdate: toggleUpdate, upLater, upNow, upRestart,
   nextTab: dir => { const ds = shownDocs(), d = D(); if (ds.length > 1 && d) switchTab(ds[(ds.indexOf(d) + dir + ds.length) % ds.length].id); },
-  openInViewer, contextFor, selectText: () => { const d = D(); const b = V.boxes.get(d?.curId)?.querySelector('.tl'); if (b) getSelection().selectAllChildren(b); },
+  openInViewer, contextFor, copyPages, pastePages, selectText: () => { const d = D(); const b = V.boxes.get(d?.curId)?.querySelector('.tl'); if (b) getSelection().selectAllChildren(b); },
 };
 
 Object.assign(hooks, {
@@ -268,12 +270,12 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a) { e.stopPropagation(); if (!a.disabled) A[a.dataset.act]?.(a.dataset.arg, a); return; }
   const tab = e.target.closest('[data-tab]'); if (tab) { switchTab(+tab.dataset.tab); return; }
-  const go = e.target.closest('[data-goto]'); if (go && go.dataset.goto !== '') { gotoPage(+go.dataset.goto); return; }
+  const go = e.target.closest('[data-goto]'); if (go && go.dataset.goto !== '') { if (!(go.classList.contains('sthumb') && (e.ctrlKey || e.metaKey || e.shiftKey))) gotoPage(+go.dataset.goto); return; }
   const v = e.target.closest('[data-vault]');
   if (v && e.detail === 0) vaultActivate(v.dataset.vault);   // 키보드(Enter/Space)로 눌렀을 때
 }, true);
 document.addEventListener('pointerdown', e => {
-  if (!e.target.closest('#menu')) closeMenu();
+  if (!e.target.closest('#menu')) { closeMenu(); S.sideFocus = !!e.target.closest('#side'); }   // 썸네일을 마지막으로 눌렀으면 쪽 단축키가 선택에 적용된다
   hideTip();
   if (!e.target.closest('#update,#upbtn') && S.update.open) { S.update.open = false; renderUpdate(); }
   if (e.button !== 0 || dlgOpen()) return;

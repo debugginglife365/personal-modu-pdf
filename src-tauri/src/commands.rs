@@ -226,6 +226,32 @@ pub fn pages_insert_from_doc(state: S<'_>, doc_id: u32, before_page_id: Option<u
     Ok(InsertResult { doc, new_page_ids, failed: vec![] })
 }
 
+fn clip_owner(app: &AppHandle) -> Option<isize> {
+    #[cfg(windows)]
+    {
+        use tauri::Manager;
+        app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        None
+    }
+}
+
+#[tauri::command]
+pub async fn pages_copy(app: AppHandle, state: S<'_>, doc_id: u32, page_ids: Vec<u64>) -> Result<modupdf_engine::clip::CopyResult> {
+    let owner = clip_owner(&app);
+    lock(&state.session)?.pages_copy(doc_id, &page_ids, owner)
+}
+
+#[tauri::command]
+pub async fn pages_paste(app: AppHandle, state: S<'_>, doc_id: u32, before_page_id: Option<u64>) -> Result<InsertResult> {
+    let owner = clip_owner(&app);
+    let (doc, new_page_ids) = lock(&state.session)?.pages_paste(doc_id, before_page_id, owner)?;
+    Ok(InsertResult { doc, new_page_ids, failed: vec![] })
+}
+
 #[tauri::command]
 pub async fn pages_insert_files(state: S<'_>, doc_id: u32, before_page_id: Option<u64>, paths: Vec<String>, passwords: Option<HashMap<String, String>>) -> Result<InsertResult> {
     let checked: Vec<PathBuf> = {

@@ -113,6 +113,8 @@ type DocSummary = { id: number, name: string, pageCount: number, dirty: boolean,
 | `pages_duplicate` | `docId, pageIds` | 각 선택 묶음 바로 뒤에 복제. 오버레이도 복제(새 id) |
 | `pages_insert_blank` | `docId, beforePageId: number\|null, count: number, size: "a4"\|"letter"\|"same"\|{wPt,hPt}, likePageId?: number` | 빈 쪽 넣기 |
 | `pages_insert_from_doc` | `docId, beforePageId: number\|null, fromDocId: number, pageIds?: number[]` | 다른 열린 문서의 쪽을 이 위치에 합치기(원본 문서는 그대로) |
+| `pages_copy` | `docId, pageIds` | 쪽 복사. 앱 안에 보관하고 Windows 클립보드에도 PDF로 싣는다(`ModuPDF.Pages.v1`). 반환 `{count, shared}` |
+| `pages_paste` | `docId, beforePageId: number\|null` | 복사한 쪽 넣기. 같은 창 복사는 가림상자·서명을 계속 고칠 수 있고, 다른 창에서 온 것은 저장한 PDF처럼 굳어 있다. 없으면 `CLIPBOARD_EMPTY` |
 | `pages_insert_files` | `docId, beforePageId: number\|null, paths: string[], passwords?` | 파일을 바로 이 위치에 합치기(끌어놓기 "이 위치에 합치기") |
 | `pages_crop` | `docId, pageIds, crop: Margins\|null` | 여백 자르기(null=해제). 각 쪽은 자기 쪽 기준 비율 |
 | `pages_adjust` | `docId, pageIds, adjust: Adjust\|null` | 스캔본 대비·밝기 |

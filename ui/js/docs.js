@@ -112,7 +112,7 @@ async function stepHistory(cmd) {
 }
 
 /* ---------- 쪽 편집 ---------- */
-export const targets = d => (S.mode === 'organize' ? vis(d).filter(p => d.sel.has(p.id)) : [vis(d)[Math.max(0, vis(d).findIndex(p => p.id === d.curId))]].filter(Boolean));
+export const targets = d => (S.mode === 'organize' || (S.sideFocus && d.sel.size) ? vis(d).filter(p => d.sel.has(p.id)) : [vis(d)[Math.max(0, vis(d).findIndex(p => p.id === d.curId))]].filter(Boolean));
 export async function rotate(delta) {
   const d = D(); if (!d) return; const t = targets(d);
   if (!t.length) { toast('회전할 쪽을 선택해 주세요'); return; }
@@ -135,6 +135,22 @@ export async function dupPages() {
   const d = D(); if (!d) return; const t = targets(d); if (!t.length) return;
   const r = await mutate(d, 'pages_duplicate', { pageIds: t.map(p => p.id) }); if (!r) return;
   d.sel = new Set(r.newPageIds); d.focus = r.newPageIds.at(-1) ?? null; hooks.render(); undoToast(`${r.newPageIds.length}쪽을 복제했습니다`);
+}
+/** 선택한 쪽을 복사(선택이 없으면 false) */
+export async function copyPages() {
+  const d = D(); if (!d) return false; const ids = vis(d).filter(p => d.sel.has(p.id)).map(p => p.id); if (!ids.length) return false;
+  try { const r = await inv('pages_copy', { docId: d.id, pageIds: ids }); toast(`${r.count}쪽을 복사했습니다 · 붙여 넣을 곳에서 Ctrl+V`); } catch (e) { toast(errText(e)); }
+  return true;
+}
+/** 선택한 쪽 뒤에, 선택이 없으면 맨 뒤에 붙여 넣는다 */
+export async function pastePages() {
+  const d = D(); if (!d) return; const v = vis(d);
+  const last = v.reduce((a, p, i) => (d.sel.has(p.id) ? i : a), -1), at = last < 0 ? v.length : last + 1;
+  const r = await mutate(d, 'pages_paste', { beforePageId: v[at]?.id ?? null }, { quiet: true }); if (!r) return;
+  d.sel = new Set(r.newPageIds); d.focus = d.anchor = r.newPageIds[0]; setCur(d, r.newPageIds[0]);
+  if (S.side && S.mode === 'viewer') S.sideFocus = true;   // 붙인 쪽이 골라진 상태라 바로 Delete·Ctrl+C가 된다
+  hooks.render(); if (S.mode !== 'organize') hooks.gotoCur();
+  undoToast(`${at + 1}쪽 위치에 ${r.newPageIds.length}쪽을 붙여 넣었습니다`);
 }
 /** 선택한 쪽들을 화면 순서 인덱스 at 앞으로 옮긴다 */
 export async function movePages(ids, at) {

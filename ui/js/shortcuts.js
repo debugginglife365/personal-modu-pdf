@@ -5,7 +5,7 @@ import { dlgOpen, getDlg, closeDlg, menuOpen, closeMenu, menuKey } from './kit.j
 import { hasGesture, cancelGesture } from './gesture.js';
 import { selectObj, delObj, dupObj, nudge, dlgEditText, isPlacing, cancelPlace, placeArmedHere } from './edit.js';
 import { setSel, arrowOrganize, toggleFocus } from './organize.js';
-import { rotate, delPages, dupPages } from './docs.js';
+import { rotate, delPages, dupPages, copyPages, pastePages } from './docs.js';
 import { vaultDel } from './sign.js';
 import { dlgHelp } from './settings.js';
 import { wordFind } from './mask.js';
@@ -76,10 +76,15 @@ export function initShortcuts(A) {
       if (S.sel) { delObj(); return; }
       const v = t.closest?.('[data-vault]');
       if (v && v.dataset.vault && !v.dataset.vault.startsWith('q-')) { vaultDel(v.dataset.vault); return; }
-      if (S.mode === 'organize') delPages();
+      if (S.mode === 'organize' || (S.sideFocus && d.sel.size)) delPages();
       return;
     }
     if ((k === 'Enter' || k === ' ') && t.closest?.('button,[data-act]')) { if (t.matches('[data-act]:not(button)')) { stop(); A[t.dataset.act]?.(t.dataset.arg, t); } return; }
+    /* 쪽 복사·붙여넣기. 화면의 글자를 골라 둔 경우의 Ctrl+C는 글자 복사 그대로 */
+    const pages = S.mode === 'organize' || S.mode === 'viewer' || S.sideFocus;
+    if (ctrl && code === 'KeyC') { if (pages && d.sel.size && !String(getSelection())) { stop(); if (!e.repeat) copyPages(); } return; }
+    if (ctrl && code === 'KeyV') { if (pages) { stop(); if (!e.repeat) pastePages(); } return; }
+    if (S.sideFocus && S.mode !== 'organize' && ctrl && code === 'KeyA') { stop(); A.selAll(); return; }
     if (S.mode === 'organize') {
       if (ctrl && code === 'KeyA') { stop(); A.selAll(); return; }
       if (ctrl && code === 'KeyD') { stop(); dupPages(); return; }

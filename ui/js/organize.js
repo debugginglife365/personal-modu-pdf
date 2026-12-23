@@ -14,9 +14,10 @@ export function setSel(ids, focus) { const d = D(); d.sel = new Set(ids); if (fo
 export function paintSel() {
   const d = D();
   $$('.card').forEach(c => { const i = +c.dataset.card; c.classList.toggle('sel', d.sel.has(i)); c.classList.toggle('focus', d.focus === i); c.setAttribute('aria-pressed', d.sel.has(i)); });
+  $$('.sthumb').forEach(c => { const on = d.sel.has(+c.dataset.id); c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); });
   hooks.renderPanels();
 }
-const range = (a, b) => { const v = vis(D()), i = v.findIndex(p => p.id === a), j = v.findIndex(p => p.id === b); return v.slice(Math.min(i, j), Math.max(i, j) + 1).map(p => p.id); };
+export const range = (a, b) => { const v = vis(D()), i = v.findIndex(p => p.id === a), j = v.findIndex(p => p.id === b); return v.slice(Math.min(i, j), Math.max(i, j) + 1).map(p => p.id); };
 
 /** 가장 가까운 항목과 끼울 위치(앞/뒤). horiz=격자(가로 우선), 아니면 세로 목록 */
 export function nearest(items, x, y, horiz) {
