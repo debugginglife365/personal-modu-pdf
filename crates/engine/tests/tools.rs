@@ -102,6 +102,24 @@ fn hidden_elements_inspect_and_strip() {
     assert_eq!(r.attachments, 1);
 }
 
+fn helvetica_pdf(text: &str) -> Vec<u8> {
+    let stream = format!("BT /F1 24 Tf 72 700 Td ({text}) Tj ET");
+    let objs = ["<</Type/Catalog/Pages 2 0 R>>".to_string(), "<</Type/Pages/Kids[3 0 R]/Count 1>>".into(), "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>".into(), format!("<</Length {}>>\nstream\n{stream}\nendstream", stream.len()), "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>".into()];
+    let mut b = b"%PDF-1.4\n".to_vec();
+    let mut off = vec![];
+    for (i, o) in objs.iter().enumerate() {
+        off.push(b.len());
+        b.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).bytes());
+    }
+    let x = b.len();
+    b.extend(b"xref\n0 6\n0000000000 65535 f \n");
+    for n in off {
+        b.extend(format!("{n:010} 00000 n \n").bytes());
+    }
+    b.extend(format!("trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n{x}\n%%EOF").bytes());
+    b
+}
+
 #[test]
 fn compress_lossless_and_image() {
     let mut s = Session::new();
@@ -118,7 +136,21 @@ fn compress_lossless_and_image() {
         eprintln!("SKIP(qpdf 없음): lossless");
     }
     let img = s.save_document(d.id, &dir.path().join("c.pdf"), &SaveOptions { compress: Compress::Image { image_dpi: 100, jpeg_quality: 60 }, ..Default::default() }, None, &|_, _| {}).unwrap();
+    // 글꼴이 통째로 든 이 문서는 그림이 더 작으므로 그림으로 저장한다
     assert_eq!(img.mode, "safe_image");
+    // 글꼴을 담지 않은 글자 문서는 그림으로 바꾸면 커지므로 글자 유지 방식으로 저장한다
+    let t = open(&mut s, "t.pdf", helvetica_pdf("keep this text"));
+    let kept = s.save_document(t.id, &dir.path().join("e.pdf"), &SaveOptions { compress: Compress::Image { image_dpi: 100, jpeg_quality: 60 }, ..Default::default() }, None, &|_, _| {}).unwrap();
+    assert_eq!(kept.mode, "normal");
+    assert!(kept.warnings.iter().any(|w| w.contains("더 커져서")), "{:?}", kept.warnings);
+    assert!(extract_all(std::fs::read(dir.path().join("e.pdf")).unwrap()).contains("keep this text"));
+    // 사진 위주 문서는 그림으로 변환한 결과가 작아 그대로 쓴다
+    let noise = image::RgbImage::from_fn(1600, 1200, |x, y| { let v = (x.wrapping_mul(2654435761) ^ y.wrapping_mul(40503)).wrapping_mul(2246822519); image::Rgb([(v >> 24) as u8, (v >> 16) as u8, (v >> 8) as u8]) });
+    let p = dir.path().join("noise.png");
+    noise.save(&p).unwrap();
+    let ph = s.images_to_document(&[p], PaperSize::A4, 0.0, "사진.pdf").unwrap();
+    let small = s.save_document(ph.id, &dir.path().join("d.pdf"), &SaveOptions { compress: Compress::Image { image_dpi: 72, jpeg_quality: 40 }, ..Default::default() }, None, &|_, _| {}).unwrap();
+    assert_eq!(small.mode, "safe_image");
 }
 
 #[test]

@@ -565,6 +565,8 @@ pub struct SaveResult {
     pub path: String,
     pub pages: usize,
     pub bytes: u64,
+    /// 열었던 원본 파일 크기(파일에서 연 문서만)
+    pub original_bytes: Option<u64>,
     pub mode: String,
     pub verify: Option<VerifyReport>,
     pub warnings: Vec<String>,

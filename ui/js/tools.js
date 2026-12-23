@@ -154,8 +154,8 @@ async function dlgTool(kind) {
     },
     compress: {
       title: '용량 줄이기', ok: '새 파일로 저장',
-      opt: radios('cl', [['low', '조금', '글자를 그대로 두고 구조만 정리 (qpdf)'], ['mid', '보통', '쪽을 그림으로 다시 만듭니다 (150 dpi)'], ['high', '많이', '쪽을 그림으로 다시 만듭니다 (110 dpi), 글자가 흐려질 수 있음']], 'low'),
-      view: () => `<div class="note ${val('cl') === 'low' ? '' : 'warn'}">${val('cl') === 'low' ? '글자 선택·검색은 그대로 유지됩니다. 줄어드는 정도는 파일에 따라 다릅니다.' : '쪽이 그림으로 바뀌어 글자 선택·검색이 되지 않습니다. 원본은 그대로 둡니다.'}</div>${prevPage(d, cur)}`,
+      opt: radios('cl', [['low', '글자 유지 (권장)', '글자 선택·검색을 그대로 두고 내부만 다시 압축'], ['mid', '그림으로 변환 · 150 dpi', '스캔본용. 더 커지면 글자 유지로 저장'], ['high', '그림으로 변환 · 110 dpi', '스캔본용. 글자가 흐려질 수 있음. 더 커지면 글자 유지로 저장']], 'low'),
+      view: () => `<div class="note ${val('cl') === 'low' ? '' : 'warn'}">${val('cl') === 'low' ? '글자 선택·검색은 그대로 유지됩니다. 줄어드는 정도는 파일에 따라 다릅니다.' : '그림으로 저장되면 글자 선택·검색이 되지 않습니다. 원본은 그대로 둡니다.'}</div>${prevPage(d, cur)}`,
       run: async () => { const m = val('cl'); closeDlg(); await quickSave(d, { compress: m === 'low' ? 'lossless' : m === 'mid' ? { imageDpi: 150, jpegQuality: 75 } : { imageDpi: 110, jpegQuality: 60 } }, '_압축', '압축'); },
     },
     hidden: {

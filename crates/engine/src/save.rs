@@ -82,7 +82,25 @@ impl Session {
         Ok((img, w_pt, h_pt))
     }
 
+    /// "그림으로 변환" 압축은 글자 유지 방식도 만들어 보고 더 작은 쪽을 저장한다(글자 위주 문서는 그림으로 바꾸면 커진다).
+    /// 가림상자가 있거나 안전 저장을 직접 고른 경우에는 비교하지 않는다.
     pub fn build_pdf(&self, doc: u32, opts: &SaveOptions, ids: Option<&[u64]>, progress: &dyn Fn(usize, usize)) -> Result<Built> {
+        let built = self.build_once(doc, opts, ids, progress)?;
+        let Compress::Image { image_dpi, jpeg_quality } = opts.compress else { return Ok(built) };
+        let masked = self.pages_for_save(doc, ids)?.iter().any(|p| p.overlays.iter().any(|o| o.is_mask()));
+        if masked || !matches!(opts.mode, SaveMode::Auto) {
+            return Ok(built);
+        }
+        let keep = SaveOptions { compress: Compress::Named(CompressName::Lossless), dpi: image_dpi, jpeg_quality, ..opts.clone() };
+        let mut text = self.build_once(doc, &keep, ids, &|_, _| {})?;
+        if text.bytes.len() > built.bytes.len() {
+            return Ok(built);
+        }
+        text.warnings.push("그림으로 바꾸면 더 커져서 글자를 유지하는 방식으로 저장했습니다".into());
+        Ok(text)
+    }
+
+    fn build_once(&self, doc: u32, opts: &SaveOptions, ids: Option<&[u64]>, progress: &dyn Fn(usize, usize)) -> Result<Built> {
         let pages = self.pages_for_save(doc, ids)?;
         let has_mask = pages.iter().any(|p| p.overlays.iter().any(|o| o.is_mask()));
         let img_compress = matches!(opts.compress, Compress::Image { .. });
@@ -221,9 +239,10 @@ impl Session {
         if self.is_open_source_path(path) {
             return Err(Error::new("WOULD_OVERWRITE_SOURCE", "열려 있는 원본 파일에는 덮어쓸 수 없습니다. 다른 이름으로 저장하세요."));
         }
+        let original_bytes = self.doc(doc)?.path.as_ref().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len());
         let b = self.build_pdf(doc, opts, ids, progress)?;
         write_atomic(path, &b.bytes)?;
-        Ok(SaveResult { path: path.display().to_string(), pages: b.pages, bytes: b.bytes.len() as u64, mode: b.mode.to_string(), verify: b.verify, warnings: b.warnings })
+        Ok(SaveResult { path: path.display().to_string(), pages: b.pages, bytes: b.bytes.len() as u64, original_bytes, mode: b.mode.to_string(), verify: b.verify, warnings: b.warnings })
     }
 }
 

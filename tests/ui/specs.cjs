@@ -594,6 +594,12 @@ test('51 일괄 처리: 파일을 넣고 작업을 고르면 batch_run으로 보
   await openTool(page, '여러 파일 일괄 처리'); await page.waitForSelector('#ml'); assert.strictEqual(await page.locator('#db1').isDisabled(), true);
   await page.click('#madd'); await sleep(300); assert.strictEqual(await page.locator('#ml [data-mi]').count(), 3);
   assert.strictEqual(await page.locator('#db1').isDisabled(), true, '작업을 하나도 안 골랐으면 시작할 수 없다');
+  // 긴 파일 이름이 있어도 창이 옆으로 밀리지 않는다
+  await page.evaluate(() => { window.__fake.pickOpen = ['/t/01-2.SSO_개인정보수집이용동의서(Personal_Information_Collection_and_Use_Consent_Form)_최종_확인본.pdf']; });
+  await page.click('#madd'); await sleep(300);
+  const wide = await page.evaluate(() => { const c = document.querySelector('#modal .c'); return c.scrollWidth - c.clientWidth; });
+  assert.ok(wide <= 0, `창이 ${wide}px 넘침`);
+  await page.click('#ml [data-rm="3"]');
   await page.check('#bw'); await page.fill('#bwt', '사본'); await page.check('#bco'); await page.selectOption('#bc', 'mid'); await page.selectOption('#br', '90'); await page.fill('#bs', '_처리'); await page.check('#bt');
   assert.strictEqual(await page.locator('#db1').isDisabled(), false); await page.click('#db1'); await page.waitForSelector('text=일괄 처리 완료');
   const a = await lastArgs(app, 'batch_run'); assert.strictEqual(a.paths.length, 3); assert.strictEqual(a.dir, '/out');

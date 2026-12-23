@@ -33,13 +33,17 @@ export async function runSave(d, { name, extra = {}, pageIds = null, title = '�
     return null;
   }
 }
+function sizeChange(a, b) {
+  const p = Math.round(Math.abs(a - b) / a * 100);
+  return `${bytesText(a)} → ${bytesText(b)}${p ? ` (${p}% ${b < a ? '감소' : '증가'})` : ' (변화 거의 없음)'}`;
+}
 export function resultDlg(r, d, o = {}) {
   const v = r.verify, bad = v && (!v.ok || v.charsFound > 0 || v.secretsFound > 0);
   const marked = vis(d).filter(p => p.overlays.some(x => x.type === 'mask'));
   openDlg({
     title: v ? (bad ? '저장 완료 · 검증에서 문제가 발견되었습니다' : '저장 완료 · 검증 결과') : '저장 완료', sm: 1,
     body: `<p><b>${esc(baseName(r.path))}</b></p>${v ? (bad ? `<div class="note warn" id="verify"><b>검증 실패</b><br>저장한 파일에서 글자 ${num(v.charsFound)}자가 다시 뽑혔습니다. 이 파일을 다른 사람에게 주지 마세요.</div>` : `<div class="note ok" id="verify"><b>검증 통과</b><br>가린 영역 ${num(maskCount(d))}곳 · 남은 글자 ${num(v.charsFound)}개<br>결과 파일에서 다시 뽑은 글자: ${num(v.charsFound)}자 (${num(v.pagesChecked)}쪽 검사)</div>`) : ''}
-    <ul><li>${num(r.pages)}쪽 저장 · ${bytesText(r.bytes)}</li>${o.stripped ? '<li>작성자·첨부파일·주석 삭제</li>' : ''}<li>원본 파일은 그대로</li>${(r.warnings || []).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
+    <ul><li>${num(r.pages)}쪽 저장 · ${o.compressed && r.originalBytes ? sizeChange(r.originalBytes, r.bytes) : bytesText(r.bytes)}</li>${o.stripped ? '<li>작성자·첨부파일·주석 삭제</li>' : ''}<li>원본 파일은 그대로</li>${(r.warnings || []).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
     ${v ? `<p class="sub">자동 검사는 글자가 남았는지만 확인합니다. 빠뜨린 곳이 없는지 눈으로 한 번 더 보세요.</p><div class="row" style="justify-content:flex-start">${marked.map(p => `<button class="ghost" data-chk="${p.id}" style="flex:none" aria-label="${vis(d).indexOf(p) + 1}쪽 보기">${thumbHTML(d, p, 80, 113)}</button>`).join('')}</div>` : ''}`,
     buttons: [{ t: '확인', c: 'pri' }],
     init: () => { lazyThumbs($('#modal'), $('#modal .c')); $$('[data-chk]').forEach(b => { b.onclick = () => { closeDlg(); hooks.setMode('viewer'); hooks.gotoId(+b.dataset.chk); }; }); },
@@ -48,7 +52,7 @@ export function resultDlg(r, d, o = {}) {
 /** 도구에서 한 번에 새 파일로 저장(압축·암호·숨은 요소 제거 등) */
 export async function quickSave(d, extra, suffix, label) {
   const r = await runSave(d, { name: `${stem(d.st.name)}${suffix}.pdf`, extra, label });
-  if (r) { hooks.render(); resultDlg(r, d, { stripped: extra.stripHidden }); }
+  if (r) { hooks.render(); resultDlg(r, d, { stripped: extra.stripHidden, compressed: !!extra.compress }); }
   return r;
 }
 

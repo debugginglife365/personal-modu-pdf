@@ -579,7 +579,7 @@ pub async fn ocr_save_searchable_pdf(state: S<'_>, result_id: String, doc_id: u3
     }
     let bytes = s.ocr_searchable_pdf(&result_id, doc_id, dpi.unwrap_or(200))?;
     modupdf_engine::save::write_atomic(&p, &bytes)?;
-    Ok(SaveResult { path: p.display().to_string(), pages: s.ocr_results.get(&result_id).map(|r| r.pages.len()).unwrap_or(0), bytes: bytes.len() as u64, mode: "searchable_image".into(), verify: None, warnings: vec![] })
+    Ok(SaveResult { path: p.display().to_string(), pages: s.ocr_results.get(&result_id).map(|r| r.pages.len()).unwrap_or(0), bytes: bytes.len() as u64, original_bytes: None, mode: "searchable_image".into(), verify: None, warnings: vec![] })
 }
 
 #[tauri::command(async)]
