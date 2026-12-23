@@ -22,5 +22,5 @@ fn helper_reads_allowed_bytes() {
     let mut s = Session::new();
     let r = s.open_documents(&[locked], &HashMap::new());
     assert!(r.failed.is_empty(), "{:?}", r.failed); assert_eq!(r.opened.len(), 1);
-    assert!(s.last_open_compat); assert!(r.warnings.iter().any(|w| w.message.contains("Python 보조 읽기")));
+    assert!(s.last_open_compat); assert!(r.warnings.is_empty(), "보조 읽기는 알리지 않는다");
 }

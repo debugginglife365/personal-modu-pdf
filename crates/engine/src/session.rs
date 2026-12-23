@@ -320,9 +320,8 @@ impl Session {
             let pw = passwords.get(&p.display().to_string()).map(|s| s.as_str());
             match self.open_path(p, pw) {
                 Ok((st, repaired)) => {
-                    if self.last_open_compat {
-                        r.warnings.push(DocWarning { doc_id: st.id, message: "직접 읽을 수 없어 Python 보조 읽기로 열었습니다. 보안 제품이 허용한 경우에만 복호화된 내용이 제공됩니다.".into() });
-                    } else if self.last_open_pypdf {
+                    // Python 보조 읽기로 연 것은 따로 알리지 않는다(그런 환경에서는 매번 뜬다)
+                    if self.last_open_pypdf {
                         r.warnings.push(DocWarning { doc_id: st.id, message: "PDF 엔진이 열지 못해 호환 열기(pypdf)로 다시 써서 열었습니다. 일부 내용이 빠졌을 수 있으니 확인하세요.".into() });
                     } else if repaired {
                         r.warnings.push(DocWarning { doc_id: st.id, message: "손상된 파일이라 복구해서 열었습니다. 일부 내용이 빠졌을 수 있으니 확인하세요.".into() });
