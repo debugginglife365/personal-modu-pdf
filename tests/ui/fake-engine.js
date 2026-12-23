@@ -48,7 +48,7 @@
     table_extract: a => a.pageIds.map(() => { const c = [a.region.x, ...(a.cols || [a.region.x + a.region.w / 2]), a.region.x + a.region.w]; const cells = []; for (let r = 0; r < 2; r++) for (let k = 0; k < c.length - 1; k++) cells.push({ r, c: k, rs: 1, cs: 1, text: `칸${r}-${k}` }); return { cols: c, nRows: 2, cells, ruled: true }; }),
     pages_deskew: a => ({ doc: H.get_document(a), fixed: a.pageIds.length, straight: 0, skipped: 0 }), table_save: () => null, office_to_pdf: () => null, doc_to_docx: () => null, doc_to_pptx: () => 3,
     pick_open_files: () => clone(F.pickOpen), pick_save_path: a => F.pickSave === null ? '/out/' + a.suggestedName : F.pickSave, pick_folder: () => '/out',
-    take_launch_paths: () => [], settings_get: () => clone(F.settings), settings_set: a => { F.settings = clone(a.settings); return clone(F.settings); },
+    take_launch_paths: () => F.launch || [], uptime_ms: () => (F.uptimes && F.uptimes.shift()) || 0, settings_get: () => clone(F.settings), settings_set: a => { F.settings = clone(a.settings); return clone(F.settings); },
     self_check: () => (F.selfCheckBad
       ? [{ name: '앱 실행 파일', ok: true, detail: 'C:\\Users\\t\\AppData\\Local\\모두의 PDF\\modupdf.exe' }, { name: '복구 도구(qpdf) 실행', ok: false, detail: '액세스가 거부되었습니다 (os error 5)' }, { name: '업데이트용 · GitHub 직접 연결(443)', ok: false, detail: '실패 (140.82.0.1:443: timed out)' }]
       : [{ name: '앱 실행 파일', ok: true, detail: 'C:\\app\\modupdf.exe' }, { name: 'PDF 엔진(pdfium) 불러오기', ok: true, detail: 'pdfium.dll' }]),

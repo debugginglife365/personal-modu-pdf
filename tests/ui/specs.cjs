@@ -589,6 +589,15 @@ test('50 두 문서 비교: B를 고르고 비교하면 바뀐 쪽 목록과 글
   const a = await lastArgs(app, 'compare_detail'); assert.deepStrictEqual([a.pageA, a.pageB], [2, 3]);
 }));
 
+test('55 파일로 시작해 3초를 넘기면 구간별 시간을 알려 준다', async c => run(c, { init: () => { window.__fake.launch = ['/t/계약서.pdf']; window.__fake.uptimes = [5200, 6100, 7000]; } }, async app => {
+  await app.page.waitForSelector('text=여는 데 7.0초 · 화면 준비 5.2초 · 파일 읽기 0.9초 · 첫 쪽 그리기 0.9초');
+}));
+
+test('56 파일로 시작해 3초 안에 열리면 시간 안내를 띄우지 않는다', async c => run(c, { init: () => { window.__fake.launch = ['/t/계약서.pdf']; window.__fake.uptimes = [900, 1100, 1300]; } }, async app => {
+  await app.page.waitForSelector('.tab.on'); await sleep(500);
+  assert.strictEqual(await app.page.locator('text=여는 데').count(), 0);
+}));
+
 test('51 일괄 처리: 파일을 넣고 작업을 고르면 batch_run으로 보내고 실패한 파일은 이유와 함께 알린다', async c => run(c, { init: () => { window.__fake.pickOpen = ['/t/a.pdf', '/t/b.pdf', '/t/bad.pdf']; } }, async app => {
   const { page } = app;
   await openTool(page, '여러 파일 일괄 처리'); await page.waitForSelector('#ml'); assert.strictEqual(await page.locator('#db1').isDisabled(), true);
