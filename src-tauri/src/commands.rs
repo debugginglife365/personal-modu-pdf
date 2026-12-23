@@ -109,6 +109,12 @@ pub fn allow_recent(state: S<'_>, path: String) -> Result<()> {
     Ok(())
 }
 
+/// 프로그램이 시작된 뒤 지난 시간(ms). 파일을 여는 데 오래 걸릴 때 어느 구간인지 화면에 알려 주는 데만 쓴다.
+#[tauri::command]
+pub fn uptime_ms() -> u64 {
+    crate::STARTED.get().map(|t| t.elapsed().as_millis() as u64).unwrap_or(0)
+}
+
 #[tauri::command(async)]
 pub fn take_launch_paths(state: S<'_>) -> Result<Vec<String>> {
     Ok(std::mem::take(&mut *lock(&state.launch_paths)?))

@@ -7,7 +7,10 @@ mod updater;
 use state::AppState;
 use tauri::{DragDropEvent, Emitter, Manager, RunEvent, WindowEvent};
 
+pub(crate) static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
 pub fn run() {
+    STARTED.get_or_init(std::time::Instant::now);
     std::thread::spawn(modupdf_engine::qpdf::sweep_stale_temp);
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -108,6 +111,7 @@ pub fn run() {
             commands::pick_save_path,
             commands::pick_folder,
             commands::take_launch_paths,
+            commands::uptime_ms,
             commands::allow_recent,
             commands::open_documents,
             commands::list_documents,

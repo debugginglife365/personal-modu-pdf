@@ -16,7 +16,8 @@
         "height": 820,
         "minWidth": 960,
         "minHeight": 420,
-        "dragDropEnabled": true
+        "dragDropEnabled": true,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --no-proxy-server"
       }
     ],
     "security": {

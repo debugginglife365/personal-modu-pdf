@@ -305,12 +305,27 @@ addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { con
 addEventListener('beforeunload', e => { if (shownDocs().some(isDirty)) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- 시작 ---------- */
+/** 파일로 시작했는데 첫 쪽이 보일 때까지 3초를 넘기면 구간별 시간을 알려 준다 */
+async function reportSlowOpen(ready) {
+  if (!ready) return;
+  const read = await inv('uptime_ms');
+  for (let i = 0; i < 300 && !document.querySelector('#stage img.pg:not([hidden])'); i++) await new Promise(r => setTimeout(r, 100));
+  const shown = await inv('uptime_ms');
+  if (shown <= 3000) return;
+  const s = ms => (ms / 1000).toFixed(1) + '초';
+  toast(`여는 데 ${s(shown)} · 화면 준비 ${s(ready)} · 파일 읽기 ${s(read - ready)} · 첫 쪽 그리기 ${s(shown - read)}`, '닫기', () => {}, 60000);
+}
 async function init() {
   initTips(); initModal(); initShortcuts(A);
   // 실행 인자로 받은 파일은 설정과 업데이트 초기화를 기다리지 않고 연다.
   render();
   const launch = (async () => {
-    try { const lp = await inv('take_launch_paths'); if (lp.length) await openPaths(lp); }
+    try {
+      const lp = await inv('take_launch_paths');
+      if (!lp.length) return;
+      const ready = await inv('uptime_ms').catch(() => 0);
+      if (await openPaths(lp)) reportSlowOpen(ready).catch(() => { /* 안내만 못 띄운다 */ });
+    }
     finally { S.launchPending = false; render(); }
   })().catch(() => { /* 시작 경로를 읽지 못하면 시작 화면으로 돌아간다 */ });
   const sP = inv('settings_get').then(v => { S.settings = v; applyTheme(); render(); }).catch(() => { /* 기본값 */ });
