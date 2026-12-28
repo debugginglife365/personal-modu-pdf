@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/engine", "src-tauri"]
+exclude = ["mobile/rust"]
 
 [workspace.package]
 version = "0.2.13"
