@@ -27,11 +27,6 @@ pub fn run() {
                 modupdf_engine::pyfix::set_search_dirs(vec![res.join("python"), res.join("resources").join("python")]);
                 modupdf_engine::compat::set_search_dirs(vec![res.join("python"), res.join("resources").join("python")]);
             }
-            // Mac의 qpdf는 Homebrew 것을 쓴다(GUI 앱의 PATH에는 없다)
-            #[cfg(target_os = "macos")]
-            if std::env::var_os("MODUPDF_QPDF").is_none() {
-                std::env::set_var("MODUPDF_QPDF", "/opt/homebrew/bin/qpdf");
-            }
             // 실행 인자·PDF 연결로 들어온 파일(사용자가 고른 것으로 본다)
             let st = app.state::<AppState>();
             let mut launched = vec![];
