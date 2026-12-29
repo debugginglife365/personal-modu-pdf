@@ -7,6 +7,7 @@ import 'package:modupdf_mobile/edit/page_switch.dart';
 import 'package:modupdf_mobile/save_screen.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart' as doc_api;
 import 'package:modupdf_mobile/src/rust/api/edit.dart' as edit_api;
+import 'package:modupdf_mobile/src/rust/api/ocr.dart';
 import 'package:modupdf_mobile/target.dart';
 
 Future<String?> openMask(BuildContext context, Target target) async {
@@ -206,57 +207,94 @@ class _MaskEditorState extends State<_MaskEditor> {
 
   Future<void> security({required bool decrypt, required bool strip}) async {
     String? password;
-    if (!decrypt && !strip) password = await _password();
-    if (!decrypt && !strip && password == null) return;
+    var here = false;
+    if (!strip) {
+      final answer = await _password(decrypt);
+      if (answer == null) return;
+      (password, here) = answer;
+    }
+    if (!mounted) return;
     setState(() => busy = true);
     try {
-      final suffix = decrypt
-          ? '_해제'
-          : strip
-          ? '_정리'
-          : '_암호';
-      final path = await saveScreen(
-        context,
-        store: widget.target.store,
-        suggestedName: '${widget.target.stem}$suffix',
-        write: (p) async {
-          await edit_api.saveEdit(
-            doc: widget.doc.id,
-            path: p,
-            password: password,
-            stripHidden: strip,
-            safe: false,
-            decrypt: decrypt,
-          );
-        },
-      );
-      if (path != null && mounted) Navigator.pop(context, path);
+      if (here) {
+        await setPasswordInto(doc: widget.doc.id, path: widget.target.path, password: password);
+        _say(decrypt ? '이 문서의 암호를 풀었습니다' : '이 문서에 암호를 걸었습니다');
+        if (mounted) Navigator.pop(context, widget.target.path);
+      } else {
+        final suffix = decrypt
+            ? '_해제'
+            : strip
+            ? '_정리'
+            : '_암호';
+        final path = await saveScreen(
+          context,
+          store: widget.target.store,
+          suggestedName: '${widget.target.stem}$suffix',
+          write: (p) async {
+            await edit_api.saveEdit(
+              doc: widget.doc.id,
+              path: p,
+              password: password,
+              stripHidden: strip,
+              safe: false,
+              decrypt: decrypt,
+            );
+          },
+        );
+        if (path != null && mounted) Navigator.pop(context, path);
+      }
     } catch (e) {
       _say('보안 파일을 저장하지 못했습니다. $e');
     }
     if (mounted) setState(() => busy = false);
   }
 
-  Future<String?> _password() async {
-    final c = TextEditingController();
-    final p = await showDialog<String>(
+  /// 암호(해제면 null)와 "이 문서에 적용"을 골랐는지. 취소하면 null.
+  Future<(String?, bool)?> _password(bool decrypt) {
+    final first = TextEditingController(), again = TextEditingController();
+    String? problem;
+    return showDialog<(String?, bool)>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('암호 설정'),
-        content: TextField(
-          controller: c,
-          obscureText: true,
-          autofocus: true,
-          onSubmitted: (v) => Navigator.pop(context, v),
-          decoration: const InputDecoration(labelText: '열기 암호'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
-          FilledButton(onPressed: () => Navigator.pop(context, c.text), child: const Text('설정')),
-        ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) {
+          void done(bool here) {
+            if (!decrypt && (first.text.isEmpty || first.text != again.text)) {
+              update(() => problem = first.text.isEmpty ? '암호를 입력하세요' : '두 암호가 다릅니다');
+              return;
+            }
+            Navigator.pop(context, (decrypt ? null : first.text, here));
+          }
+
+          return AlertDialog(
+            title: Text(decrypt ? '암호 해제' : '암호 설정'),
+            content: decrypt
+                ? const Text('암호 없이 열리게 합니다.')
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: first,
+                        obscureText: true,
+                        autofocus: true,
+                        decoration: const InputDecoration(labelText: '열기 암호'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: again,
+                        obscureText: true,
+                        decoration: InputDecoration(labelText: '한 번 더', errorText: problem),
+                      ),
+                    ],
+                  ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
+              TextButton(onPressed: () => done(false), child: const Text('새 파일로 저장')),
+              FilledButton(onPressed: () => done(true), child: const Text('이 문서에 적용')),
+            ],
+          );
+        },
       ),
     );
-    return p?.isEmpty == true ? null : p;
   }
 
   void _say(String text) {

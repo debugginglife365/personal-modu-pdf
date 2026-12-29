@@ -28,6 +28,17 @@ Future<void> writeOcrInto({
   password: password,
 );
 
+/// [path] 의 앱 안 복사본에 암호를 바로 건다(None 이면 푼다). 받은 곳의 원본은 건드리지 않는다.
+Future<void> setPasswordInto({
+  required int doc,
+  required String path,
+  String? password,
+}) => RustLib.instance.api.crateApiOcrSetPasswordInto(
+  doc: doc,
+  path: path,
+  password: password,
+);
+
 class OcrLine {
   final String text;
 

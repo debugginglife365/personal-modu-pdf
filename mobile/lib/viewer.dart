@@ -261,7 +261,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                 selectedIndex: 0,
                 indicatorColor: Colors.transparent,
                 labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12, color: c.text)),
-                onDestinationSelected: (i) => edit([openSign, openMask, openPages, openTools][i]),
+                onDestinationSelected: (i) => edit([openSign, openMask, openOcr, openPages, openTools][i]),
                 destinations: [
                   NavigationDestination(
                     icon: Icon(Icons.draw_outlined, color: c.text),
@@ -272,6 +272,11 @@ class _ViewerScreenState extends State<ViewerScreen> {
                     icon: Icon(Icons.visibility_off_outlined, color: c.text),
                     selectedIcon: Icon(Icons.visibility_off_outlined, color: c.text),
                     label: '마스킹',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.text_fields, color: c.text),
+                    selectedIcon: Icon(Icons.text_fields, color: c.text),
+                    label: 'OCR',
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.grid_view_outlined, color: c.text),

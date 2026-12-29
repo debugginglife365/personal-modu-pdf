@@ -52,6 +52,22 @@ pub fn write_ocr_into(doc: u32, path: String, password: Option<String>) -> Resul
     result
 }
 
+/// [path] 의 앱 안 복사본에 암호를 바로 건다(None 이면 푼다). 받은 곳의 원본은 건드리지 않는다.
+pub fn set_password_into(doc: u32, path: String, password: Option<String>) -> Result<(), String> {
+    let mut opts: SaveOptions = serde_json::from_value(serde_json::json!({})).map_err(|e| e.to_string())?;
+    let locked = password.is_some();
+    opts.password = password.map(|p| Passwords { user: p.clone(), owner: p });
+    let temp = format!("{path}.lock.part");
+    let result = replace_checked(doc, &temp, &path, &opts);
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    } else if locked {
+        // 암호를 건 문서의 암호 없는 사본을 남기지 않는다
+        let _ = std::fs::remove_file(format!("{path}.orig"));
+    }
+    result
+}
+
 /// 임시 파일에 저장하고, 제대로 열리는 것을 확인한 뒤 바꾼다. 바꾸기 전 파일은 옆에 남긴다
 fn replace_checked(doc: u32, temp: &str, path: &str, opts: &SaveOptions) -> Result<(), String> {
     let pages = {
@@ -71,4 +87,31 @@ fn replace_checked(doc: u32, temp: &str, path: &str, opts: &SaveOptions) -> Resu
         std::fs::copy(path, &backup).map_err(|e| e.to_string())?;
     }
     std::fs::rename(temp, path).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod password_tests {
+    use super::*;
+    use crate::api::doc::{close_pdf, open_pdf};
+
+    #[test]
+    fn password_is_set_and_removed_in_place() {
+        let dir = std::env::temp_dir().join(format!("modupdf-inplace-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.pdf").to_string_lossy().into_owned();
+        std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/tests-data/sample.pdf"), &path).unwrap();
+
+        let doc = open_pdf(path.clone(), None).doc.unwrap().id;
+        set_password_into(doc, path.clone(), Some("pw1234".into())).unwrap();
+        close_pdf(doc);
+        assert!(!Path::new(&format!("{path}.orig")).exists());
+        assert!(open_pdf(path.clone(), None).doc.is_none());
+
+        let doc = open_pdf(path.clone(), Some("pw1234".into())).doc.unwrap().id;
+        set_password_into(doc, path.clone(), None).unwrap();
+        close_pdf(doc);
+        let doc = open_pdf(path.clone(), None).doc.unwrap().id;
+        close_pdf(doc);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
