@@ -50,3 +50,4 @@ app.*.map.json
 # 안드로이드 네이티브 라이브러리와 언어 파일(tools/fetch-android-deps.sh로 받음)
 /android/app/src/main/jniLibs/
 /assets/tessdata/*.traineddata
+assets/ocr/

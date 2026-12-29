@@ -1,7 +1,24 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// 정식 서명 정보는 저장소 밖에 둔다. 없으면(다른 사람이 빌드) debug 키를 쓴다
+val signing = Properties().apply {
+    val f = file("${System.getProperty("user.home")}/.config/modupdf-mobile/signing.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
+}
+
+dependencies {
+    // 휴대전화 OCR(PP-OCRv5)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.21.1")
+    implementation("org.opencv:opencv:4.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
 }
 
 android {
@@ -11,7 +28,13 @@ android {
 
     packaging {
         // qpdf 실행 파일을 설치 폴더에 풀어 두어야 실행할 수 있다
-        jniLibs { useLegacyPackaging = true }
+        jniLibs {
+            useLegacyPackaging = true
+            // 휴대전화용(arm64)만 빌드할 때는 다른 CPU 용 라이브러리를 빼서 용량을 줄인다
+            if (project.findProperty("target-platform") == "android-arm64") {
+                excludes += listOf("lib/x86_64/**", "lib/x86/**", "lib/armeabi-v7a/**")
+            }
+        }
     }
 
 
@@ -34,11 +57,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (signing.containsKey("storeFile")) {
+            create("release") {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

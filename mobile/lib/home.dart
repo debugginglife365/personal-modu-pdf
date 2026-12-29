@@ -1,8 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/apple_theme.dart';
+import 'package:modupdf_mobile/invite.dart';
+import 'package:modupdf_mobile/merge.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart';
 import 'package:modupdf_mobile/store.dart';
+import 'package:modupdf_mobile/tools.dart';
+import 'package:modupdf_mobile/update.dart';
 import 'package:modupdf_mobile/viewer.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -24,7 +28,10 @@ class _HomeScreenState extends State<HomeScreen> {
       if (call.method == 'opened') await open(call.arguments as String);
       if (call.method == 'openFailed') say(call.arguments as String);
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => take('initial'));
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await take('initial');
+      if (mounted) await checkUpdate(context, quiet: true);
+    });
   }
 
   void say(String text) {
@@ -38,6 +45,10 @@ class _HomeScreenState extends State<HomeScreen> {
     } on PlatformException catch (e) {
       say(e.message ?? '파일을 읽지 못했습니다');
     }
+  }
+
+  Future<void> openSaved(String? path) async {
+    if (path != null) await open(path);
   }
 
   Future<void> open(String path) async {
@@ -112,15 +123,26 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text('모두의 PDF', style: appleLargeTitle.copyWith(color: c.text)),
         actions: [
-          PopupMenuButton<ThemeMode>(
-            tooltip: '화면 테마',
+          PopupMenuButton<Object>(
+            tooltip: '메뉴',
             icon: const Icon(Icons.more_horiz),
-            initialValue: store.theme,
-            onSelected: store.setTheme,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: ThemeMode.system, child: Text('휴대폰 설정 따름')),
-              PopupMenuItem(value: ThemeMode.light, child: Text('밝게')),
-              PopupMenuItem(value: ThemeMode.dark, child: Text('어둡게')),
+            onSelected: (v) {
+              if (v is ThemeMode) store.setTheme(v);
+              if (v == 'server') {
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InviteScreen(store)));
+              }
+              if (v == 'update') checkUpdate(context);
+            },
+            itemBuilder: (_) => [
+              for (final (mode, label) in const [
+                (ThemeMode.system, '휴대폰 설정 따름'),
+                (ThemeMode.light, '밝게'),
+                (ThemeMode.dark, '어둡게'),
+              ])
+                CheckedPopupMenuItem(value: mode, checked: store.theme == mode, child: Text(label)),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: 'server', child: Text('서버 정밀 OCR')),
+              const PopupMenuItem(value: 'update', child: Text('새 버전 확인')),
             ],
           ),
         ],
@@ -132,6 +154,26 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: busy ? null : () => take('pick'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             child: Text(busy ? '여는 중' : 'PDF 열기'),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : () async => openSaved(await scanDocument(context)),
+                  icon: const Icon(Icons.document_scanner_outlined),
+                  label: const Text('스캔'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : () async => openSaved(await mergeScreen(context, store)),
+                  icon: const Icon(Icons.merge),
+                  label: const Text('합치기'),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 24),
           if (store.recent.isNotEmpty)

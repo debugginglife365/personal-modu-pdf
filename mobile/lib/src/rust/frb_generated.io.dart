@@ -4,8 +4,10 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/doc.dart';
+import 'api/ocr.dart';
 import 'api/save.dart';
 import 'api/simple.dart';
+import 'api/tools.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -36,6 +38,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw);
+
+  @protected
   double dco_decode_f_32(dynamic raw);
 
   @protected
@@ -45,10 +50,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HitBox dco_decode_hit_box(dynamic raw);
 
   @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
   List<Hit> dco_decode_list_hit(dynamic raw);
 
   @protected
   List<HitBox> dco_decode_list_hit_box(dynamic raw);
+
+  @protected
+  List<OcrLine> dco_decode_list_ocr_line(dynamic raw);
+
+  @protected
+  List<OcrPage> dco_decode_list_ocr_page(dynamic raw);
 
   @protected
   List<Outline> dco_decode_list_outline(dynamic raw);
@@ -57,7 +71,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PdfPageInfo> dco_decode_list_pdf_page_info(dynamic raw);
 
   @protected
+  Uint64List dco_decode_list_prim_u_64_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  OcrLine dco_decode_ocr_line(dynamic raw);
+
+  @protected
+  OcrPage dco_decode_ocr_page(dynamic raw);
 
   @protected
   OpenReply dco_decode_open_reply(dynamic raw);
@@ -70,6 +93,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
   Outline dco_decode_outline(dynamic raw);
@@ -108,6 +134,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_f_32(SseDeserializer deserializer);
 
   @protected
@@ -117,10 +146,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HitBox sse_decode_hit_box(SseDeserializer deserializer);
 
   @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
   List<Hit> sse_decode_list_hit(SseDeserializer deserializer);
 
   @protected
   List<HitBox> sse_decode_list_hit_box(SseDeserializer deserializer);
+
+  @protected
+  List<OcrLine> sse_decode_list_ocr_line(SseDeserializer deserializer);
+
+  @protected
+  List<OcrPage> sse_decode_list_ocr_page(SseDeserializer deserializer);
 
   @protected
   List<Outline> sse_decode_list_outline(SseDeserializer deserializer);
@@ -129,7 +167,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PdfPageInfo> sse_decode_list_pdf_page_info(SseDeserializer deserializer);
 
   @protected
+  Uint64List sse_decode_list_prim_u_64_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  OcrLine sse_decode_ocr_line(SseDeserializer deserializer);
+
+  @protected
+  OcrPage sse_decode_ocr_page(SseDeserializer deserializer);
 
   @protected
   OpenReply sse_decode_open_reply(SseDeserializer deserializer);
@@ -142,6 +189,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
   Outline sse_decode_outline(SseDeserializer deserializer);
@@ -183,6 +233,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
 
   @protected
@@ -192,10 +245,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_hit_box(HitBox self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_hit(List<Hit> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_hit_box(List<HitBox> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ocr_line(List<OcrLine> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ocr_page(List<OcrPage> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_outline(List<Outline> self, SseSerializer serializer);
@@ -207,10 +269,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_64_strict(
+    Uint64List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_ocr_line(OcrLine self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ocr_page(OcrPage self, SseSerializer serializer);
 
   @protected
   void sse_encode_open_reply(OpenReply self, SseSerializer serializer);
@@ -226,6 +300,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
   void sse_encode_outline(Outline self, SseSerializer serializer);

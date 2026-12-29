@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 새 버전 확인·설치와, 초대 코드를 등록한 경우의 서버 OCR 에만 쓴다 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="모두의 PDF"
         android:name="${applicationName}"

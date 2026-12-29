@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 안드로이드 빌드에 필요한 PDFium·qpdf·언어 파일을 준비한다(Git에는 올리지 않음).
+# 안드로이드 빌드에 필요한 PDFium·qpdf·OCR 모델을 준비한다(Git에는 올리지 않음).
 set -euo pipefail
 M=$(cd "$(dirname "$0")/.." && pwd)
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-mkdir -p "$W/q" "$W/j" "$M/assets/tessdata"
+mkdir -p "$W/q" "$W/j" "$M/assets/ocr"
 curl -fsSL https://github.com/qpdf/qpdf/releases/download/v12.3.2/qpdf-12.3.2.tar.gz | tar -xz -C "$W/q"
 curl -fsSL https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.0/libjpeg-turbo-3.1.0.tar.gz | tar -xz -C "$W/j"
 STRIP=$HOME/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip
@@ -15,6 +15,8 @@ for pair in "arm64 arm64-v8a" "x64 x86_64"; do
   "$M/tools/build-qpdf.sh" "$2" "$W" "$W/build"
   "$STRIP" -o "$d/libqpdf_exec.so" "$W/build/q-$2/qpdf/qpdf"
 done
-for l in kor eng; do
-  curl -fsSL -o "$M/assets/tessdata/$l.traineddata" "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$l.traineddata"
-done
+# PP-OCRv5 모바일 모델(Apache 2.0, PaddlePaddle 공식 ONNX)
+H=https://huggingface.co/PaddlePaddle
+curl -fsSL -o "$M/assets/ocr/det.onnx" "$H/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx"
+curl -fsSL -o "$M/assets/ocr/rec.onnx" "$H/korean_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx"
+curl -fsSL -o "$M/assets/ocr/rec.yml" "$H/korean_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.yml"

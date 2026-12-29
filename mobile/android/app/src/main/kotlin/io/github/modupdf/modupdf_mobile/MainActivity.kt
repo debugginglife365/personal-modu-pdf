@@ -6,11 +6,18 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
@@ -18,6 +25,7 @@ class MainActivity : FlutterActivity() {
     private var launchUri: Uri? = null
     private var pending: MethodChannel.Result? = null
     private var saving: String? = null
+    private val scope = MainScope()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 화면이 다시 만들어질 때는 같은 문서를 또 열지 않는다
@@ -74,6 +82,47 @@ class MainActivity : FlutterActivity() {
                     // 서명 보관: Android Keystore 키로 암호화·복호화
                     "seal" -> result.success(Vault.seal(call.arguments as ByteArray))
                     "unseal" -> result.success(runCatching { Vault.unseal(call.arguments as ByteArray) }.getOrNull())
+                    "ocr" -> {
+                        val bytes = call.arguments as ByteArray
+                        scope.launch {
+                            try {
+                                result.success(withContext(Dispatchers.Default) { Ocr.read(applicationContext, bytes) })
+                            } catch (e: Throwable) {
+                                android.util.Log.w("modupdf", "ocr failed: ${e.javaClass.name}")
+                                result.error("ocr", "글자를 인식하지 못했습니다", null)
+                            }
+                        }
+                    }
+                    // 카메라 문서 스캔(Google Play 서비스). 결과 PDF 를 앱 안으로 복사한다
+                    "scan" -> {
+                        val options = GmsDocumentScannerOptions.Builder()
+                            .setGalleryImportAllowed(true)
+                            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
+                            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                            .build()
+                        pending = result
+                        GmsDocumentScanning.getClient(options).getStartScanIntent(this@MainActivity)
+                            .addOnSuccessListener { startIntentSenderForResult(it, 5, null, 0, 0, 0) }
+                            .addOnFailureListener {
+                                pending = null
+                                result.error("scan", "이 휴대폰에서는 스캔을 열 수 없습니다", null)
+                            }
+                    }
+                    "shareText" -> {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String)
+                        startActivity(Intent.createChooser(send, "보내기"))
+                        result.success(null)
+                    }
+                    "version" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
+                    "updatesDir" -> result.success(File(cacheDir, "updates").apply { mkdirs() }.path)
+                    "install" -> {
+                        val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", File(call.arguments as String))
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -93,6 +142,23 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 5) {
+            val result = pending ?: return
+            pending = null
+            val pdf = GmsDocumentScanningResult.fromActivityResultIntent(data)?.pdf?.uri
+            if (resultCode != Activity.RESULT_OK || pdf == null) return result.success(null)
+            thread {
+                val value = runCatching {
+                    val dir = File(filesDir, "docs").apply { mkdirs() }
+                    val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.ROOT).format(java.util.Date())
+                    val target = File(dir, "스캔_$stamp.pdf")
+                    contentResolver.openInputStream(pdf)!!.use { input -> target.outputStream().use { input.copyTo(it) } }
+                    target.path
+                }
+                runOnUiThread { value.fold({ result.success(it) }, { result.error("scan", "스캔 결과를 읽지 못했습니다", null) }) }
+            }
+            return
+        }
         if (requestCode in 2..4) {
             val result = pending ?: return
             pending = null
@@ -148,7 +214,13 @@ class MainActivity : FlutterActivity() {
         var n = 2
         while (target.exists() && !target.readBytes().contentEquals(temp.readBytes())) target = File(dir, "$stem (${n++})$ext")
         if (target.exists()) temp.delete() else temp.renameTo(target)
-        return target.path
+        if (!image) return target.path
+        val jpeg = File(dir, "${target.nameWithoutExtension}.jpg")
+        val converted = File.createTempFile("conv", ".jpg", dir)
+        toJpeg(target, converted)
+        target.delete()
+        converted.renameTo(jpeg)
+        return jpeg.path
     }
 
     private fun import(uri: Uri, result: MethodChannel.Result) {
