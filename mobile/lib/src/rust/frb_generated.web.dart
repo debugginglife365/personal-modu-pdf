@@ -6,8 +6,8 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/doc.dart';
 import 'api/simple.dart';
-import 'api/spike.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -28,13 +28,67 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
-  List<String> dco_decode_list_String(dynamic raw);
+  bool dco_decode_bool(dynamic raw);
+
+  @protected
+  PdfInfo dco_decode_box_autoadd_pdf_info(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  double dco_decode_f_32(dynamic raw);
+
+  @protected
+  Hit dco_decode_hit(dynamic raw);
+
+  @protected
+  HitBox dco_decode_hit_box(dynamic raw);
+
+  @protected
+  List<Hit> dco_decode_list_hit(dynamic raw);
+
+  @protected
+  List<HitBox> dco_decode_list_hit_box(dynamic raw);
+
+  @protected
+  List<Outline> dco_decode_list_outline(dynamic raw);
+
+  @protected
+  List<PdfPageInfo> dco_decode_list_pdf_page_info(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
-  SpikeReport dco_decode_spike_report(dynamic raw);
+  OpenReply dco_decode_open_reply(dynamic raw);
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  PdfInfo? dco_decode_opt_box_autoadd_pdf_info(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  Outline dco_decode_outline(dynamic raw);
+
+  @protected
+  PdfInfo dco_decode_pdf_info(dynamic raw);
+
+  @protected
+  PdfPageInfo dco_decode_pdf_page_info(dynamic raw);
+
+  @protected
+  SearchReply dco_decode_search_reply(dynamic raw);
+
+  @protected
+  int dco_decode_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -46,13 +100,67 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
-  List<String> sse_decode_list_String(SseDeserializer deserializer);
+  bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  PdfInfo sse_decode_box_autoadd_pdf_info(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  double sse_decode_f_32(SseDeserializer deserializer);
+
+  @protected
+  Hit sse_decode_hit(SseDeserializer deserializer);
+
+  @protected
+  HitBox sse_decode_hit_box(SseDeserializer deserializer);
+
+  @protected
+  List<Hit> sse_decode_list_hit(SseDeserializer deserializer);
+
+  @protected
+  List<HitBox> sse_decode_list_hit_box(SseDeserializer deserializer);
+
+  @protected
+  List<Outline> sse_decode_list_outline(SseDeserializer deserializer);
+
+  @protected
+  List<PdfPageInfo> sse_decode_list_pdf_page_info(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
-  SpikeReport sse_decode_spike_report(SseDeserializer deserializer);
+  OpenReply sse_decode_open_reply(SseDeserializer deserializer);
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  PdfInfo? sse_decode_opt_box_autoadd_pdf_info(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  Outline sse_decode_outline(SseDeserializer deserializer);
+
+  @protected
+  PdfInfo sse_decode_pdf_info(SseDeserializer deserializer);
+
+  @protected
+  PdfPageInfo sse_decode_pdf_page_info(SseDeserializer deserializer);
+
+  @protected
+  SearchReply sse_decode_search_reply(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
@@ -64,13 +172,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
-  bool sse_decode_bool(SseDeserializer deserializer);
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+  void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_pdf_info(PdfInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_hit(Hit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_hit_box(HitBox self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_hit(List<Hit> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_hit_box(List<HitBox> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_outline(List<Outline> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_pdf_page_info(
+    List<PdfPageInfo> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_strict(
@@ -79,7 +214,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_spike_report(SpikeReport self, SseSerializer serializer);
+  void sse_encode_open_reply(OpenReply self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_pdf_info(
+    PdfInfo? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_outline(Outline self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pdf_info(PdfInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pdf_page_info(PdfPageInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_search_reply(SearchReply self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
@@ -89,9 +254,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer);
 }
 
 // Section: wire_class

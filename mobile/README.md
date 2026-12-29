@@ -1,17 +1,19 @@
-# modupdf_mobile
+# 모두의 PDF (Android)
 
-A new Flutter project.
+PC판 엔진(`crates/engine`)을 flutter_rust_bridge 로 함께 쓰는 휴대폰판. 기획·시안은 `docs/mobile/`.
 
-## Getting Started
+## 지금 되는 것
 
-This project is a starting point for a Flutter application.
+- PDF 열기(파일 고르기, 다른 앱의 "열기"·"공유"), 최근 문서, 암호 문서
+- 쪽 보기와 두 손가락 확대, 검색(찾은 줄로 이동·형광 표시), 목차
+- 공유, 밝게·어둡게
 
-A few resources to get you started if this is your first Flutter project:
+아직 없는 것: 서명·글자, 마스킹·보안, 쪽 정리, 합치기·스캔·OCR, 앱 아이콘, 업데이트 확인.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## 빌드
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+`tools/fetch-android-deps.sh` 로 PDFium·qpdf 를 받은 뒤(처음부터 끝까지 돌려 본 적은 없음):
+
+    flutter build apk --release --target-platform android-arm64
+
+`rust/src/api` 를 고치면 `flutter_rust_bridge_codegen generate` 를 다시 돌린다.
