@@ -1,19 +1,6 @@
-<div align="center">
+# 모두의 PDF (ModuPDF)
 
-<img src="assets/pdf.png" alt="" width="96">
-
-# 모두의 PDF
-
-PDF 보기, 합치기, 나누기, 개인정보 가리기를 내 PC 안에서 합니다.
-
-<a href="https://github.com/debugginglife365/personal-modu-pdf/releases/latest"><img src="assets/btn-win.svg" alt="Windows 다운로드" height="36"></a> <a href="https://github.com/debugginglife365/personal-modu-pdf/releases?q=Android&expanded=true"><img src="assets/btn-apk.svg" alt="Android 다운로드" height="36"></a> <a href="https://modu.life-debugging.com"><img src="assets/btn-site.svg" alt="다운로드 사이트" height="36"></a>
-
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="assets/pdf-home-dark.png">
-<img src="assets/pdf-home.png" alt="모두의 PDF 첫 화면" width="800">
-</picture>
-
-</div>
+Windows용 PDF 도구. **모든 처리는 내 PC 안에서만** 합니다. 무료, MIT 라이선스. Android 휴대폰판도 있습니다.
 
 ## 내려받기
 
