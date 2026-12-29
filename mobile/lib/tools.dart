@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/edit/mask.dart';
 import 'package:modupdf_mobile/merge.dart';
+import 'package:modupdf_mobile/more.dart';
 import 'package:modupdf_mobile/ocr.dart';
 import 'package:modupdf_mobile/save_screen.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart';
@@ -91,6 +92,7 @@ class _ToolsScreen extends StatelessWidget {
             tool(Icons.text_fields, '글자 인식(OCR)', '스캔 문서를 검색할 수 있게 만듭니다.', () async {
               done(await openOcr(context, target));
             }),
+            MoreTools(target),
           ],
         ),
       ),

@@ -31,6 +31,10 @@ Future<SearchReply> searchPdf({required int doc, required String query}) =>
 Future<List<Outline>> outline({required int doc}) =>
     RustLib.instance.api.crateApiDocOutline(doc: doc);
 
+/// 쪽의 낱말과 위치(화면 기준 0~1, 읽는 순서). 화면에서 글자를 골라 복사할 때 쓴다
+Future<List<PageWord>> pageWords({required int doc, required BigInt pageId}) =>
+    RustLib.instance.api.crateApiDocPageWords(doc: doc, pageId: pageId);
+
 class Hit {
   final int page;
   final String before;
@@ -133,6 +137,37 @@ class Outline {
           title == other.title &&
           page == other.page &&
           depth == other.depth;
+}
+
+class PageWord {
+  final String text;
+  final double x;
+  final double y;
+  final double w;
+  final double h;
+
+  const PageWord({
+    required this.text,
+    required this.x,
+    required this.y,
+    required this.w,
+    required this.h,
+  });
+
+  @override
+  int get hashCode =>
+      text.hashCode ^ x.hashCode ^ y.hashCode ^ w.hashCode ^ h.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PageWord &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          x == other.x &&
+          y == other.y &&
+          w == other.w &&
+          h == other.h;
 }
 
 class PdfInfo {

@@ -1363,6 +1363,7 @@ dependencies = [
  "flutter_rust_bridge",
  "image",
  "modupdf-engine",
+ "serde",
  "serde_json",
 ]
 

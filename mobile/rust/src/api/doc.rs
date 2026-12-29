@@ -136,3 +136,33 @@ fn flatten(items: &[TocItem], depth: u32, ids: &[u64], out: &mut Vec<Outline>) {
         flatten(&item.children, depth + 1, ids, out);
     }
 }
+
+pub struct PageWord {
+    pub text: String,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+/// 쪽의 낱말과 위치(화면 기준 0~1, 읽는 순서). 화면에서 글자를 골라 복사할 때 쓴다
+pub fn page_words(doc: u32, page_id: u64) -> Result<Vec<PageWord>, String> {
+    let s = session();
+    let page = s.find_page(doc, page_id).map_err(|e| e.message)?;
+    let Some(chars) = s.page_chars(page).map_err(|e| e.message)? else { return Ok(vec![]) };
+    let mut out = vec![];
+    let mut start = 0;
+    for end in 0..=chars.chars.len() {
+        if end < chars.chars.len() && !chars.chars[end].is_whitespace() {
+            continue;
+        }
+        if end > start {
+            if let Some(r) = chars.rects_for(start, end).into_iter().next() {
+                let r = render::page_to_display(page, &r);
+                out.push(PageWord { text: chars.chars[start..end].iter().collect(), x: r.x, y: r.y, w: r.w, h: r.h });
+            }
+        }
+        start = end + 1;
+    }
+    Ok(out)
+}

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/apple_theme.dart';
 import 'package:modupdf_mobile/save_screen.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart';
+import 'package:modupdf_mobile/src/rust/api/extra.dart';
 import 'package:modupdf_mobile/src/rust/api/save.dart';
 import 'package:modupdf_mobile/src/rust/api/tools.dart';
 import 'package:modupdf_mobile/target.dart';
@@ -81,6 +82,25 @@ class _PagesScreenState extends State<_PagesScreen> {
     if (path != null && mounted) Navigator.pop(context, path);
   }
 
+  Future<void> more(String what) async {
+    if (what == 'copy') return change(() => duplicatePages(doc: doc!, ids: ids()));
+    if (what == 'reverse') return change(() => reversePages(doc: doc!));
+    if (what == 'blank') {
+      // 고른 쪽 앞에, 고른 것이 없으면 맨 뒤에
+      final before = selected.isEmpty ? null : ids().first;
+      return change(() => insertBlank(doc: doc!, before: before, like: before ?? pages.last.id));
+    }
+    final blank = await blankPages(doc: doc!);
+    if (!mounted) return;
+    if (blank.isEmpty) return say('빈 쪽이 없습니다');
+    setState(
+      () => selected
+        ..clear()
+        ..addAll(blank),
+    );
+    say('빈 쪽 ${blank.length}개를 골랐습니다. 확인하고 삭제를 누르세요.');
+  }
+
   Widget thumb(int i) {
     final c = AppleColors.of(context);
     final p = pages[i];
@@ -149,6 +169,22 @@ class _PagesScreenState extends State<_PagesScreen> {
       appBar: AppBar(
         title: Text(any ? '${selected.length}쪽 선택' : '쪽 정리'),
         actions: [
+          IconButton(
+            tooltip: '되돌리기',
+            icon: const Icon(Icons.undo),
+            onPressed: doc == null ? null : () => change(() => undoChange(doc: doc!)),
+          ),
+          PopupMenuButton<String>(
+            tooltip: '더 보기',
+            enabled: doc != null,
+            onSelected: more,
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'copy', enabled: selected.isNotEmpty, child: const Text('고른 쪽 복제')),
+              const PopupMenuItem(value: 'blank', child: Text('빈 쪽 넣기')),
+              const PopupMenuItem(value: 'reverse', child: Text('순서 거꾸로')),
+              const PopupMenuItem(value: 'empty', child: Text('빈 쪽 찾아 고르기')),
+            ],
+          ),
           IconButton(
             tooltip: '전체 선택·해제',
             icon: const Icon(Icons.select_all),

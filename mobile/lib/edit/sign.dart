@@ -36,7 +36,7 @@ class _Item {
   BigInt id;
   Rect rect;
   final String kind;
-  final String? text;
+  String? text;
   final Uint8List? bytes;
 }
 
@@ -75,6 +75,10 @@ class _SignEditorState extends State<_SignEditor> {
         bold: false,
       );
       setState(() => items.add(_Item(index, id, r, kind, text: text.trim())));
+    } else if (kind == 'highlight') {
+      const r = Rect.fromLTWH(.15, .3, .5, .026);
+      final id = await edit_api.addHighlight(doc: widget.doc.id, page: page.id, rect: _rect(r));
+      setState(() => items.add(_Item(index, id, r, kind)));
     } else if (kind == 'check') {
       final r = const Rect.fromLTWH(.45, .45, .1, .1);
       final id = await edit_api.addCheck(doc: widget.doc.id, page: page.id, rect: _rect(r));
@@ -105,8 +109,8 @@ class _SignEditorState extends State<_SignEditor> {
 
   edit_api.EditRect _rect(Rect r) => edit_api.EditRect(x: r.left, y: r.top, w: r.width, h: r.height);
 
-  Future<String?> _textDialog() async {
-    final c = TextEditingController();
+  Future<String?> _textDialog([String initial = '']) async {
+    final c = TextEditingController(text: initial);
     final value = await showDialog<String>(
       context: context,
       builder: (_) => AlertDialog(
@@ -122,7 +126,6 @@ class _SignEditorState extends State<_SignEditor> {
         ],
       ),
     );
-    c.dispose();
     return value;
   }
 
@@ -210,7 +213,24 @@ class _SignEditorState extends State<_SignEditor> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('서명·글자'),
-        actions: [IconButton(tooltip: '저장', icon: const Icon(Icons.check_outlined), onPressed: busy ? null : save)],
+        actions: [
+          IconButton(
+            tooltip: '마지막에 넣은 것 빼기',
+            icon: const Icon(Icons.undo),
+            onPressed: items.isEmpty
+                ? null
+                : () async {
+                    final last = items.last;
+                    await edit_api.removeOverlay(
+                      doc: widget.doc.id,
+                      page: widget.doc.pages[last.page].id,
+                      overlayId: last.id,
+                    );
+                    if (mounted) setState(() => items.remove(last));
+                  },
+          ),
+          IconButton(tooltip: '저장', icon: const Icon(Icons.check_outlined), onPressed: busy ? null : save),
+        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -249,7 +269,7 @@ class _SignEditorState extends State<_SignEditor> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text('끌어서 옮기고, 모서리로 크기를 바꾸고, 길게 눌러 지웁니다.', style: TextStyle(fontSize: 12)),
+                  const Text('끌어서 옮기고 모서리로 크기를 바꿉니다. 글자는 눌러 고치고, 길게 눌러 지웁니다.', style: TextStyle(fontSize: 12)),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -258,6 +278,7 @@ class _SignEditorState extends State<_SignEditor> {
                       _tool(Icons.photo_library_outlined, '도장', () => add('stamp')),
                       _tool(Icons.text_fields_outlined, '글자', () => add('text')),
                       _tool(Icons.check_outlined, '체크', () => add('check')),
+                      _tool(Icons.border_color_outlined, '형광펜', () => add('highlight')),
                     ],
                   ),
                 ],
@@ -282,6 +303,19 @@ class _SignEditorState extends State<_SignEditor> {
     height: item.rect.height * h,
     child: GestureDetector(
       onPanUpdate: (d) => _move(item, d, w, h),
+      onTap: item.kind == 'text'
+          ? () async {
+              final value = await _textDialog(item.text ?? '');
+              if (value == null || value.trim().isEmpty) return;
+              await edit_api.setText(
+                doc: widget.doc.id,
+                page: widget.doc.pages[item.page].id,
+                overlayId: item.id,
+                text: value.trim(),
+              );
+              if (mounted) setState(() => item.text = value.trim());
+            }
+          : null,
       onLongPress: () async {
         await edit_api.removeOverlay(doc: widget.doc.id, page: widget.doc.pages[item.page].id, overlayId: item.id);
         if (mounted) setState(() => items.remove(item));
@@ -289,7 +323,9 @@ class _SignEditorState extends State<_SignEditor> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (item.bytes != null)
+          if (item.kind == 'highlight')
+            const ColoredBox(color: Color(0x66FFE600))
+          else if (item.bytes != null)
             Image.memory(item.bytes!, fit: BoxFit.contain)
           else if (item.kind == 'check')
             const FittedBox(child: Icon(Icons.check, color: Colors.black, size: 72))

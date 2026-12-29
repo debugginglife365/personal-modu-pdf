@@ -8,6 +8,7 @@
 
 import 'api/doc.dart';
 import 'api/edit.dart';
+import 'api/extra.dart';
 import 'api/ocr.dart';
 import 'api/save.dart';
 import 'api/simple.dart';
@@ -89,6 +90,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Outline> dco_decode_list_outline(dynamic raw);
 
   @protected
+  List<PageWord> dco_decode_list_page_word(dynamic raw);
+
+  @protected
   List<PdfPageInfo> dco_decode_list_pdf_page_info(dynamic raw);
 
   @protected
@@ -132,6 +136,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Outline dco_decode_outline(dynamic raw);
+
+  @protected
+  PageWord dco_decode_page_word(dynamic raw);
 
   @protected
   PdfInfo dco_decode_pdf_info(dynamic raw);
@@ -220,6 +227,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Outline> sse_decode_list_outline(SseDeserializer deserializer);
 
   @protected
+  List<PageWord> sse_decode_list_page_word(SseDeserializer deserializer);
+
+  @protected
   List<PdfPageInfo> sse_decode_list_pdf_page_info(SseDeserializer deserializer);
 
   @protected
@@ -263,6 +273,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Outline sse_decode_outline(SseDeserializer deserializer);
+
+  @protected
+  PageWord sse_decode_page_word(SseDeserializer deserializer);
 
   @protected
   PdfInfo sse_decode_pdf_info(SseDeserializer deserializer);
@@ -358,6 +371,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_outline(List<Outline> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_page_word(List<PageWord> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_pdf_page_info(
     List<PdfPageInfo> self,
     SseSerializer serializer,
@@ -419,6 +435,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_outline(Outline self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_page_word(PageWord self, SseSerializer serializer);
 
   @protected
   void sse_encode_pdf_info(PdfInfo self, SseSerializer serializer);

@@ -117,3 +117,19 @@ pub fn save_edit(doc: u32, path: String, password: Option<String>, strip_hidden:
     let v = r.verify.unwrap_or_default();
     Ok(VerifyReply { ok: v.ok, chars_found: v.chars_found as u32, pages_checked: v.pages_checked as u32 })
 }
+
+pub fn add_highlight(doc: u32, page: u64, rect: EditRect) -> Result<u64, String> {
+    let mut s = session();
+    let r = page_rect(&s, doc, page, rect)?;
+    s.overlay_add(doc, page, Overlay::Highlight { id: 0, rect: r, color: "#ffe600".into(), opacity: 0.4 }).map(|o| o.id()).map_err(|e| e.message)
+}
+
+/// 넣어 둔 글자의 내용을 바꾼다
+pub fn set_text(doc: u32, page: u64, overlay_id: u64, text: String) -> Result<(), String> {
+    let mut s = session();
+    let mut o = s.doc(doc).map_err(|e| e.message)?.pages.iter().find(|p| p.id == page).and_then(|p| p.overlays.iter().find(|o| o.id() == overlay_id)).cloned().ok_or_else(|| "편집 항목을 찾을 수 없습니다".to_string())?;
+    if let Overlay::Text { text: t, .. } = &mut o {
+        *t = text;
+    }
+    s.overlay_update(doc, page, o).map(|_| ()).map_err(|e| e.message)
+}

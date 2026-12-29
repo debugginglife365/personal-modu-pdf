@@ -125,7 +125,7 @@ impl Session {
                     let mut hi = 1;
                     while start + hi < n && size_of(&ids[start..start + (hi * 2).min(n - start)])? <= *max_bytes {
                         hi *= 2;
-                        lo = hi;
+                        lo = hi.min(n - start); // 남은 쪽수를 넘지 않게
                     }
                     let upper = (hi * 2).min(n - start);
                     let (mut l, mut h) = (lo, upper);

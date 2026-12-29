@@ -107,6 +107,29 @@ Future<VerifyReply> saveEdit({
   safe: safe,
 );
 
+Future<BigInt> addHighlight({
+  required int doc,
+  required BigInt page,
+  required EditRect rect,
+}) => RustLib.instance.api.crateApiEditAddHighlight(
+  doc: doc,
+  page: page,
+  rect: rect,
+);
+
+/// 넣어 둔 글자의 내용을 바꾼다
+Future<void> setText({
+  required int doc,
+  required BigInt page,
+  required BigInt overlayId,
+  required String text,
+}) => RustLib.instance.api.crateApiEditSetText(
+  doc: doc,
+  page: page,
+  overlayId: overlayId,
+  text: text,
+);
+
 class EditRect {
   final double x;
   final double y;

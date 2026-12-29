@@ -5,6 +5,7 @@
 
 import 'api/doc.dart';
 import 'api/edit.dart';
+import 'api/extra.dart';
 import 'api/ocr.dart';
 import 'api/save.dart';
 import 'api/simple.dart';
@@ -74,7 +75,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 316647262;
+  int get rustContentHash => -499539336;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -87,6 +88,12 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 
 abstract class RustLibApi extends BaseApi {
   Future<BigInt> crateApiEditAddCheck({
+    required int doc,
+    required BigInt page,
+    required EditRect rect,
+  });
+
+  Future<BigInt> crateApiEditAddHighlight({
     required int doc,
     required BigInt page,
     required EditRect rect,
@@ -115,6 +122,15 @@ abstract class RustLibApi extends BaseApi {
     required bool bold,
   });
 
+  Future<void> crateApiExtraAdjustPages({
+    required int doc,
+    required Uint64List ids,
+    required double brightness,
+    required double contrast,
+    required bool grayscale,
+    required bool threshold,
+  });
+
   Future<void> crateApiEditApplyMasks({
     required int doc,
     required List<int> candidateIds,
@@ -125,7 +141,21 @@ abstract class RustLibApi extends BaseApi {
     required List<OcrPage> pages,
   });
 
+  Future<List<String>> crateApiExtraBatchFiles({
+    required List<String> paths,
+    required String optionsJson,
+    required String suffix,
+    required String dir,
+  });
+
+  Future<Uint64List> crateApiExtraBlankPages({required int doc});
+
   Future<void> crateApiDocClosePdf({required int doc});
+
+  Future<List<String>> crateApiExtraCompareFiles({
+    required int a,
+    required String otherPath,
+  });
 
   Future<void> crateApiToolsCompressPdf({
     required int doc,
@@ -134,9 +164,46 @@ abstract class RustLibApi extends BaseApi {
     required int quality,
   });
 
+  Future<void> crateApiExtraCropPages({
+    required int doc,
+    required Uint64List ids,
+    required double left,
+    required double top,
+    required double right,
+    required double bottom,
+  });
+
   Future<List<PdfPageInfo>> crateApiToolsDeletePages({
     required int doc,
     required Uint64List ids,
+  });
+
+  Future<int> crateApiExtraDeskewPages({
+    required int doc,
+    required Uint64List ids,
+  });
+
+  Future<List<String>> crateApiExtraDocumentInfo({required int doc});
+
+  Future<List<PdfPageInfo>> crateApiExtraDuplicatePages({
+    required int doc,
+    required Uint64List ids,
+  });
+
+  Future<List<String>> crateApiExtraExportPageImages({
+    required int doc,
+    required String dir,
+    required int dpi,
+  });
+
+  Future<void> crateApiExtraExportText({
+    required int doc,
+    required String path,
+  });
+
+  Future<List<String>> crateApiExtraExtractEmbeddedImages({
+    required int doc,
+    required String dir,
   });
 
   Future<FindReply> crateApiEditFindPii({
@@ -158,6 +225,12 @@ abstract class RustLibApi extends BaseApi {
     required String fontDir,
   });
 
+  Future<List<PdfPageInfo>> crateApiExtraInsertBlank({
+    required int doc,
+    BigInt? before,
+    BigInt? like,
+  });
+
   Future<void> crateApiToolsMergeFiles({
     required List<String> paths,
     required String path,
@@ -169,12 +242,25 @@ abstract class RustLibApi extends BaseApi {
     BigInt? before,
   });
 
+  Future<void> crateApiExtraNup({
+    required int doc,
+    required String path,
+    required int cols,
+    required int rows,
+    required bool landscape,
+  });
+
   Future<OpenReply> crateApiDocOpenPdf({
     required String path,
     String? password,
   });
 
   Future<List<Outline>> crateApiDocOutline({required int doc});
+
+  Future<List<PageWord>> crateApiDocPageWords({
+    required int doc,
+    required BigInt pageId,
+  });
 
   Future<Uint64List> crateApiOcrPagesWithoutText({required int doc});
 
@@ -194,6 +280,15 @@ abstract class RustLibApi extends BaseApi {
     required BigInt pageId,
     required int width,
   });
+
+  Future<void> crateApiExtraResizePages({
+    required int doc,
+    required String path,
+    required String paper,
+    required double scalePct,
+  });
+
+  Future<List<PdfPageInfo>> crateApiExtraReversePages({required int doc});
 
   Future<List<PdfPageInfo>> crateApiToolsRotatePages({
     required int doc,
@@ -216,10 +311,43 @@ abstract class RustLibApi extends BaseApi {
     required String path,
   });
 
+  Future<void> crateApiExtraSaveWith({
+    required int doc,
+    required String path,
+    required String optionsJson,
+  });
+
   Future<SearchReply> crateApiDocSearchPdf({
     required int doc,
     required String query,
   });
+
+  Future<void> crateApiEditSetText({
+    required int doc,
+    required BigInt page,
+    required BigInt overlayId,
+    required String text,
+  });
+
+  Future<List<String>> crateApiExtraSplitDocument({
+    required int doc,
+    required String specJson,
+    required String dir,
+  });
+
+  Future<void> crateApiExtraSplitRegions({
+    required int doc,
+    required String path,
+    required int cols,
+    required int rows,
+  });
+
+  Future<int> crateApiExtraTablesToExcel({
+    required int doc,
+    required String path,
+  });
+
+  Future<List<PdfPageInfo>> crateApiExtraUndoChange({required int doc});
 
   Future<void> crateApiEditUpdateOverlay({
     required int doc,
@@ -280,6 +408,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<BigInt> crateApiEditAddHighlight({
+    required int doc,
+    required BigInt page,
+    required EditRect rect,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_u_64(page, serializer);
+          sse_encode_box_autoadd_edit_rect(rect, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 2,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEditAddHighlightConstMeta,
+        argValues: [doc, page, rect],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEditAddHighlightConstMeta => const TaskConstMeta(
+    debugName: "add_highlight",
+    argNames: ["doc", "page", "rect"],
+  );
+
+  @override
   Future<BigInt> crateApiEditAddImage({
     required int doc,
     required BigInt page,
@@ -299,7 +463,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 2,
+            funcId: 3,
             port: port_,
           );
         },
@@ -335,7 +499,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 3,
+            funcId: 4,
             port: port_,
           );
         },
@@ -377,7 +541,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 5,
             port: port_,
           );
         },
@@ -398,6 +562,55 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiExtraAdjustPages({
+    required int doc,
+    required Uint64List ids,
+    required double brightness,
+    required double contrast,
+    required bool grayscale,
+    required bool threshold,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_list_prim_u_64_strict(ids, serializer);
+          sse_encode_f_32(brightness, serializer);
+          sse_encode_f_32(contrast, serializer);
+          sse_encode_bool(grayscale, serializer);
+          sse_encode_bool(threshold, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraAdjustPagesConstMeta,
+        argValues: [doc, ids, brightness, contrast, grayscale, threshold],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraAdjustPagesConstMeta => const TaskConstMeta(
+    debugName: "adjust_pages",
+    argNames: [
+      "doc",
+      "ids",
+      "brightness",
+      "contrast",
+      "grayscale",
+      "threshold",
+    ],
+  );
+
+  @override
   Future<void> crateApiEditApplyMasks({
     required int doc,
     required List<int> candidateIds,
@@ -411,7 +624,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 7,
             port: port_,
           );
         },
@@ -445,7 +658,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 8,
             port: port_,
           );
         },
@@ -464,6 +677,72 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "apply_ocr", argNames: ["doc", "pages"]);
 
   @override
+  Future<List<String>> crateApiExtraBatchFiles({
+    required List<String> paths,
+    required String optionsJson,
+    required String suffix,
+    required String dir,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_String(paths, serializer);
+          sse_encode_String(optionsJson, serializer);
+          sse_encode_String(suffix, serializer);
+          sse_encode_String(dir, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 9,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraBatchFilesConstMeta,
+        argValues: [paths, optionsJson, suffix, dir],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraBatchFilesConstMeta => const TaskConstMeta(
+    debugName: "batch_files",
+    argNames: ["paths", "optionsJson", "suffix", "dir"],
+  );
+
+  @override
+  Future<Uint64List> crateApiExtraBlankPages({required int doc}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_64_strict,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraBlankPagesConstMeta,
+        argValues: [doc],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraBlankPagesConstMeta =>
+      const TaskConstMeta(debugName: "blank_pages", argNames: ["doc"]);
+
+  @override
   Future<void> crateApiDocClosePdf({required int doc}) {
     return handler.executeNormal(
       NormalTask(
@@ -473,7 +752,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 11,
             port: port_,
           );
         },
@@ -490,6 +769,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiDocClosePdfConstMeta =>
       const TaskConstMeta(debugName: "close_pdf", argNames: ["doc"]);
+
+  @override
+  Future<List<String>> crateApiExtraCompareFiles({
+    required int a,
+    required String otherPath,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(a, serializer);
+          sse_encode_String(otherPath, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 12,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraCompareFilesConstMeta,
+        argValues: [a, otherPath],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraCompareFilesConstMeta => const TaskConstMeta(
+    debugName: "compare_files",
+    argNames: ["a", "otherPath"],
+  );
 
   @override
   Future<void> crateApiToolsCompressPdf({
@@ -509,7 +822,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 13,
             port: port_,
           );
         },
@@ -530,6 +843,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiExtraCropPages({
+    required int doc,
+    required Uint64List ids,
+    required double left,
+    required double top,
+    required double right,
+    required double bottom,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_list_prim_u_64_strict(ids, serializer);
+          sse_encode_f_32(left, serializer);
+          sse_encode_f_32(top, serializer);
+          sse_encode_f_32(right, serializer);
+          sse_encode_f_32(bottom, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraCropPagesConstMeta,
+        argValues: [doc, ids, left, top, right, bottom],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraCropPagesConstMeta => const TaskConstMeta(
+    debugName: "crop_pages",
+    argNames: ["doc", "ids", "left", "top", "right", "bottom"],
+  );
+
+  @override
   Future<List<PdfPageInfo>> crateApiToolsDeletePages({
     required int doc,
     required Uint64List ids,
@@ -543,7 +898,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 15,
             port: port_,
           );
         },
@@ -562,6 +917,205 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "delete_pages", argNames: ["doc", "ids"]);
 
   @override
+  Future<int> crateApiExtraDeskewPages({
+    required int doc,
+    required Uint64List ids,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_list_prim_u_64_strict(ids, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraDeskewPagesConstMeta,
+        argValues: [doc, ids],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraDeskewPagesConstMeta =>
+      const TaskConstMeta(debugName: "deskew_pages", argNames: ["doc", "ids"]);
+
+  @override
+  Future<List<String>> crateApiExtraDocumentInfo({required int doc}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraDocumentInfoConstMeta,
+        argValues: [doc],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraDocumentInfoConstMeta =>
+      const TaskConstMeta(debugName: "document_info", argNames: ["doc"]);
+
+  @override
+  Future<List<PdfPageInfo>> crateApiExtraDuplicatePages({
+    required int doc,
+    required Uint64List ids,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_list_prim_u_64_strict(ids, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 18,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_pdf_page_info,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraDuplicatePagesConstMeta,
+        argValues: [doc, ids],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraDuplicatePagesConstMeta =>
+      const TaskConstMeta(
+        debugName: "duplicate_pages",
+        argNames: ["doc", "ids"],
+      );
+
+  @override
+  Future<List<String>> crateApiExtraExportPageImages({
+    required int doc,
+    required String dir,
+    required int dpi,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(dir, serializer);
+          sse_encode_u_32(dpi, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraExportPageImagesConstMeta,
+        argValues: [doc, dir, dpi],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraExportPageImagesConstMeta =>
+      const TaskConstMeta(
+        debugName: "export_page_images",
+        argNames: ["doc", "dir", "dpi"],
+      );
+
+  @override
+  Future<void> crateApiExtraExportText({
+    required int doc,
+    required String path,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 20,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraExportTextConstMeta,
+        argValues: [doc, path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraExportTextConstMeta =>
+      const TaskConstMeta(debugName: "export_text", argNames: ["doc", "path"]);
+
+  @override
+  Future<List<String>> crateApiExtraExtractEmbeddedImages({
+    required int doc,
+    required String dir,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(dir, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 21,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraExtractEmbeddedImagesConstMeta,
+        argValues: [doc, dir],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraExtractEmbeddedImagesConstMeta =>
+      const TaskConstMeta(
+        debugName: "extract_embedded_images",
+        argNames: ["doc", "dir"],
+      );
+
+  @override
   Future<FindReply> crateApiEditFindPii({
     required int doc,
     required List<String> kinds,
@@ -575,7 +1129,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 22,
             port: port_,
           );
         },
@@ -607,7 +1161,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 23,
             port: port_,
           );
         },
@@ -632,7 +1186,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(name, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -657,7 +1211,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 25,
             port: port_,
           );
         },
@@ -689,7 +1243,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 26,
             port: port_,
           );
         },
@@ -710,6 +1264,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<List<PdfPageInfo>> crateApiExtraInsertBlank({
+    required int doc,
+    BigInt? before,
+    BigInt? like,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_opt_box_autoadd_u_64(before, serializer);
+          sse_encode_opt_box_autoadd_u_64(like, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_pdf_page_info,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraInsertBlankConstMeta,
+        argValues: [doc, before, like],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraInsertBlankConstMeta => const TaskConstMeta(
+    debugName: "insert_blank",
+    argNames: ["doc", "before", "like"],
+  );
+
+  @override
   Future<void> crateApiToolsMergeFiles({
     required List<String> paths,
     required String path,
@@ -723,7 +1313,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 28,
             port: port_,
           );
         },
@@ -759,7 +1349,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 29,
             port: port_,
           );
         },
@@ -780,6 +1370,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiExtraNup({
+    required int doc,
+    required String path,
+    required int cols,
+    required int rows,
+    required bool landscape,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(path, serializer);
+          sse_encode_u_8(cols, serializer);
+          sse_encode_u_8(rows, serializer);
+          sse_encode_bool(landscape, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 30,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraNupConstMeta,
+        argValues: [doc, path, cols, rows, landscape],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraNupConstMeta => const TaskConstMeta(
+    debugName: "nup",
+    argNames: ["doc", "path", "cols", "rows", "landscape"],
+  );
+
+  @override
   Future<OpenReply> crateApiDocOpenPdf({
     required String path,
     String? password,
@@ -793,7 +1423,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 31,
             port: port_,
           );
         },
@@ -823,7 +1453,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 32,
             port: port_,
           );
         },
@@ -842,6 +1472,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "outline", argNames: ["doc"]);
 
   @override
+  Future<List<PageWord>> crateApiDocPageWords({
+    required int doc,
+    required BigInt pageId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_u_64(pageId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 33,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_page_word,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiDocPageWordsConstMeta,
+        argValues: [doc, pageId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiDocPageWordsConstMeta =>
+      const TaskConstMeta(debugName: "page_words", argNames: ["doc", "pageId"]);
+
+  @override
   Future<Uint64List> crateApiOcrPagesWithoutText({required int doc}) {
     return handler.executeNormal(
       NormalTask(
@@ -851,7 +1513,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 34,
             port: port_,
           );
         },
@@ -883,7 +1545,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 35,
             port: port_,
           );
         },
@@ -919,7 +1581,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 36,
             port: port_,
           );
         },
@@ -955,7 +1617,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 37,
             port: port_,
           );
         },
@@ -976,6 +1638,72 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiExtraResizePages({
+    required int doc,
+    required String path,
+    required String paper,
+    required double scalePct,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(path, serializer);
+          sse_encode_String(paper, serializer);
+          sse_encode_f_32(scalePct, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 38,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraResizePagesConstMeta,
+        argValues: [doc, path, paper, scalePct],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraResizePagesConstMeta => const TaskConstMeta(
+    debugName: "resize_pages",
+    argNames: ["doc", "path", "paper", "scalePct"],
+  );
+
+  @override
+  Future<List<PdfPageInfo>> crateApiExtraReversePages({required int doc}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 39,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_pdf_page_info,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraReversePagesConstMeta,
+        argValues: [doc],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraReversePagesConstMeta =>
+      const TaskConstMeta(debugName: "reverse_pages", argNames: ["doc"]);
+
+  @override
   Future<List<PdfPageInfo>> crateApiToolsRotatePages({
     required int doc,
     required Uint64List ids,
@@ -989,7 +1717,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 40,
             port: port_,
           );
         },
@@ -1027,7 +1755,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 41,
             port: port_,
           );
         },
@@ -1058,7 +1786,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 42,
             port: port_,
           );
         },
@@ -1092,7 +1820,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 43,
             port: port_,
           );
         },
@@ -1113,6 +1841,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiExtraSaveWith({
+    required int doc,
+    required String path,
+    required String optionsJson,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(path, serializer);
+          sse_encode_String(optionsJson, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 44,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraSaveWithConstMeta,
+        argValues: [doc, path, optionsJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraSaveWithConstMeta => const TaskConstMeta(
+    debugName: "save_with",
+    argNames: ["doc", "path", "optionsJson"],
+  );
+
+  @override
   Future<SearchReply> crateApiDocSearchPdf({
     required int doc,
     required String query,
@@ -1126,7 +1890,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 45,
             port: port_,
           );
         },
@@ -1143,6 +1907,180 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiDocSearchPdfConstMeta =>
       const TaskConstMeta(debugName: "search_pdf", argNames: ["doc", "query"]);
+
+  @override
+  Future<void> crateApiEditSetText({
+    required int doc,
+    required BigInt page,
+    required BigInt overlayId,
+    required String text,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_u_64(page, serializer);
+          sse_encode_u_64(overlayId, serializer);
+          sse_encode_String(text, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 46,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEditSetTextConstMeta,
+        argValues: [doc, page, overlayId, text],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEditSetTextConstMeta => const TaskConstMeta(
+    debugName: "set_text",
+    argNames: ["doc", "page", "overlayId", "text"],
+  );
+
+  @override
+  Future<List<String>> crateApiExtraSplitDocument({
+    required int doc,
+    required String specJson,
+    required String dir,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(specJson, serializer);
+          sse_encode_String(dir, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 47,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraSplitDocumentConstMeta,
+        argValues: [doc, specJson, dir],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraSplitDocumentConstMeta => const TaskConstMeta(
+    debugName: "split_document",
+    argNames: ["doc", "specJson", "dir"],
+  );
+
+  @override
+  Future<void> crateApiExtraSplitRegions({
+    required int doc,
+    required String path,
+    required int cols,
+    required int rows,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(path, serializer);
+          sse_encode_u_8(cols, serializer);
+          sse_encode_u_8(rows, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 48,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraSplitRegionsConstMeta,
+        argValues: [doc, path, cols, rows],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraSplitRegionsConstMeta => const TaskConstMeta(
+    debugName: "split_regions",
+    argNames: ["doc", "path", "cols", "rows"],
+  );
+
+  @override
+  Future<int> crateApiExtraTablesToExcel({
+    required int doc,
+    required String path,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 49,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraTablesToExcelConstMeta,
+        argValues: [doc, path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraTablesToExcelConstMeta => const TaskConstMeta(
+    debugName: "tables_to_excel",
+    argNames: ["doc", "path"],
+  );
+
+  @override
+  Future<List<PdfPageInfo>> crateApiExtraUndoChange({required int doc}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 50,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_pdf_page_info,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiExtraUndoChangeConstMeta,
+        argValues: [doc],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExtraUndoChangeConstMeta =>
+      const TaskConstMeta(debugName: "undo_change", argNames: ["doc"]);
 
   @override
   Future<void> crateApiEditUpdateOverlay({
@@ -1162,7 +2100,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 51,
             port: port_,
           );
         },
@@ -1198,7 +2136,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 52,
             port: port_,
           );
         },
@@ -1378,6 +2316,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PageWord> dco_decode_list_page_word(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_page_word).toList();
+  }
+
+  @protected
   List<PdfPageInfo> dco_decode_list_pdf_page_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_pdf_page_info).toList();
@@ -1502,6 +2446,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       title: dco_decode_String(arr[0]),
       page: dco_decode_opt_box_autoadd_u_32(arr[1]),
       depth: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
+  PageWord dco_decode_page_word(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PageWord(
+      text: dco_decode_String(arr[0]),
+      x: dco_decode_f_32(arr[1]),
+      y: dco_decode_f_32(arr[2]),
+      w: dco_decode_f_32(arr[3]),
+      h: dco_decode_f_32(arr[4]),
     );
   }
 
@@ -1784,6 +2743,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PageWord> sse_decode_list_page_word(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PageWord>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_page_word(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<PdfPageInfo> sse_decode_list_pdf_page_info(
     SseDeserializer deserializer,
   ) {
@@ -1928,6 +2899,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_page = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_depth = sse_decode_u_32(deserializer);
     return Outline(title: var_title, page: var_page, depth: var_depth);
+  }
+
+  @protected
+  PageWord sse_decode_page_word(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_text = sse_decode_String(deserializer);
+    var var_x = sse_decode_f_32(deserializer);
+    var var_y = sse_decode_f_32(deserializer);
+    var var_w = sse_decode_f_32(deserializer);
+    var var_h = sse_decode_f_32(deserializer);
+    return PageWord(text: var_text, x: var_x, y: var_y, w: var_w, h: var_h);
   }
 
   @protected
@@ -2165,6 +3147,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_page_word(
+    List<PageWord> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_page_word(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_pdf_page_info(
     List<PdfPageInfo> self,
     SseSerializer serializer,
@@ -2314,6 +3308,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.title, serializer);
     sse_encode_opt_box_autoadd_u_32(self.page, serializer);
     sse_encode_u_32(self.depth, serializer);
+  }
+
+  @protected
+  void sse_encode_page_word(PageWord self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.text, serializer);
+    sse_encode_f_32(self.x, serializer);
+    sse_encode_f_32(self.y, serializer);
+    sse_encode_f_32(self.w, serializer);
+    sse_encode_f_32(self.h, serializer);
   }
 
   @protected

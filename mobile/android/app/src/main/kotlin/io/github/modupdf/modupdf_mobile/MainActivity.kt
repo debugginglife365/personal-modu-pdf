@@ -39,6 +39,40 @@ class MainActivity : FlutterActivity() {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     "model" -> result.success(android.os.Build.MODEL)
+                    "workDir" -> {
+                        val dir = File(cacheDir, "out/${System.currentTimeMillis()}").apply { mkdirs() }
+                        result.success(dir.path)
+                    }
+                    "shareMany" -> {
+                        val uris = ArrayList((call.arguments as List<*>).map {
+                            FileProvider.getUriForFile(this@MainActivity, "$packageName.files", File(it as String))
+                        })
+                        val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
+                            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        send.clipData = android.content.ClipData.newRawUri("", uris.first()).apply {
+                            uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) }
+                        }
+                        startActivity(Intent.createChooser(send, "공유"))
+                        result.success(null)
+                    }
+                    // 다운로드/ModuPDF 에 복사(안드로이드 10 이상은 권한이 필요 없다)
+                    "saveDownloads" -> {
+                        val paths = (call.arguments as List<*>).map { it as String }
+                        thread {
+                            val done = runCatching {
+                                for (path in paths) {
+                                    val values = android.content.ContentValues().apply {
+                                        put(android.provider.MediaStore.Downloads.DISPLAY_NAME, File(path).name)
+                                        put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/ModuPDF")
+                                    }
+                                    val target = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!
+                                    contentResolver.openOutputStream(target)!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+                                }
+                            }
+                            runOnUiThread { done.fold({ result.success(true) }, { result.error("save", "저장하지 못했습니다", null) }) }
+                        }
+                    }
                     "libDir" -> result.success(applicationInfo.nativeLibraryDir)
                     "docsDir" -> result.success(File(filesDir, "docs").apply { mkdirs() }.path)
                     "initial" -> launchUri.also { launchUri = null }?.let { import(it, result) } ?: result.success(null)
