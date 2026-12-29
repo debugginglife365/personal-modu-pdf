@@ -408,11 +408,12 @@ class Handler(BaseHTTPRequestHandler):
                 size = image_size(data)
                 if not size or max(size) > MAX_SIDE or min(size) <= 0:
                     self.send_json(400, {"error": "그림의 긴 변은 4000px 이하여야 합니다"}); return
-                if self.state.resources_busy():
-                    self.send_json(503, {"error": "지금 서버가 바쁩니다"}); return
                 if not self.state.auth.consume_page(row["id"], row["device"]):
                     self.send_json(429, {"error": "기기당 하루 OCR 한도를 넘었습니다"}); return
                 with self.state._ocr_gate:
+                    # 기다리는 동안 상황이 달라질 수 있어 작업 직전에 확인한다
+                    if self.state.resources_busy():
+                        self.send_json(503, {"error": "지금 서버가 바쁩니다"}); return
                     result = self.state.worker.run(data)
                 self.send_json(200, {"blocks": result})
             except TimeoutError:

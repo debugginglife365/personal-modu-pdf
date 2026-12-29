@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `flatten`, `hit`, `session`
+// These functions are ignored because they are not marked as `pub`: `flatten`, `hit`, `keep_password`, `session`
 
 Future<OpenReply> openPdf({required String path, String? password}) =>
     RustLib.instance.api.crateApiDocOpenPdf(path: path, password: password);

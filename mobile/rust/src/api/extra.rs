@@ -1,5 +1,5 @@
 //! PC판에 있는 나머지 기능의 연결부. 문서를 바꾸는 함수는 새 파일로 저장하고 원본 파일은 건드리지 않는다.
-use super::doc::{session, PdfPageInfo};
+use super::doc::{keep_password, session, PdfPageInfo};
 use modupdf_engine::{
     batch::BatchSpec,
     render::{self, Fmt},
@@ -25,20 +25,22 @@ fn pages(s: &Session, doc: u32) -> Result<Vec<PdfPageInfo>, String> {
     }).collect())
 }
 
-fn save(s: &Session, doc: u32, path: &str, opts: &SaveOptions) -> Result<(), String> {
-    s.save_document(doc, Path::new(path), opts, None, &|_, _| {}).map(|_| ()).map_err(err)
+/// [source] 문서의 열기 암호를 유지해 저장한다
+fn save_as(s: &Session, doc: u32, source: u32, path: &str, mut opts: SaveOptions) -> Result<(), String> {
+    keep_password(source, &mut opts);
+    s.save_document(doc, Path::new(path), &opts, None, &|_, _| {}).map(|_| ()).map_err(err)
 }
 
 /// 새로 만든 문서를 저장하고 닫는다
-fn save_new(s: &mut Session, doc: u32, path: &str) -> Result<(), String> {
-    let result = parse::<SaveOptions>("{}").and_then(|o| save(s, doc, path, &o));
+fn save_new(s: &mut Session, doc: u32, source: u32, path: &str) -> Result<(), String> {
+    let result = parse::<SaveOptions>("{}").and_then(|o| save_as(s, doc, source, path, o));
     let _ = s.close_document(doc);
     result
 }
 
 /// 저장 설정(JSON)으로 새 파일: 워터마크, 쪽 번호, 인쇄·복사 제한, 문서 정보, 다른 PDF 겹치기
 pub fn save_with(doc: u32, path: String, options_json: String) -> Result<(), String> {
-    save(&session(), doc, &path, &parse(&options_json)?)
+    save_as(&session(), doc, doc, &path, parse(&options_json)?)
 }
 
 pub fn document_info(doc: u32) -> Result<Vec<String>, String> {
@@ -50,20 +52,20 @@ pub fn resize_pages(doc: u32, path: String, paper: String, scale_pct: f32) -> Re
     let mut s = session();
     let spec = parse(&serde_json::json!({"paper": paper, "scalePct": scale_pct}).to_string())?;
     let new = s.resize_document(doc, None, &spec, "resized").map_err(err)?.id;
-    save_new(&mut s, new, &path)
+    save_new(&mut s, new, doc, &path)
 }
 
 pub fn split_regions(doc: u32, path: String, cols: u8, rows: u8) -> Result<(), String> {
     let mut s = session();
     let ids: Vec<u64> = pages(&s, doc)?.iter().map(|p| p.id).collect();
     s.pages_split_regions(doc, &ids, cols, rows, false).map_err(err)?;
-    save(&s, doc, &path, &parse("{}")?)
+    save_as(&s, doc, doc, &path, parse("{}")?)
 }
 
 pub fn nup(doc: u32, path: String, cols: u8, rows: u8, landscape: bool) -> Result<(), String> {
     let mut s = session();
     let new = s.nup_document(doc, None, cols, rows, PaperSize::A4, landscape, "nup").map_err(err)?.id;
-    save_new(&mut s, new, &path)
+    save_new(&mut s, new, doc, &path)
 }
 
 /// 네 변을 [0, 0.45] 비율만큼 잘라낸다
@@ -120,7 +122,9 @@ fn files_in(dir: &str) -> Result<Vec<String>, String> {
 /// 나누기. [spec_json] 은 {"kind":"ranges","ranges":"1-3,4"} / every_n / single / max_size / chapters
 pub fn split_document(doc: u32, spec_json: String, dir: String) -> Result<Vec<String>, String> {
     let s = session();
-    s.split_save(doc, &parse(&spec_json)?, Path::new(&dir), &parse("{}")?, &|_, _, _| {}).map_err(err)?;
+    let mut opts = parse::<SaveOptions>("{}")?;
+    keep_password(doc, &mut opts);
+    s.split_save(doc, &parse(&spec_json)?, Path::new(&dir), &opts, &|_, _, _| {}).map_err(err)?;
     files_in(&dir)
 }
 
@@ -256,5 +260,64 @@ mod tests {
         check("words", doc::page_words(d.id, d.pages[0].id).map(|w| w.len().to_string()));
         std::fs::remove_dir_all(&tmp).ok();
         assert!(failed.is_empty(), "{failed:#?}");
+    }
+}
+
+#[cfg(test)]
+mod password_tests {
+    use super::*;
+    use crate::api::{doc, edit, ocr, save, tools};
+
+    /// 암호 문서를 어떤 방법으로 저장해도 암호 없이는 열리지 않아야 한다(해제만 예외)
+    #[test]
+    fn saved_files_stay_locked() {
+        std::env::set_var("MODUPDF_QPDF", "/usr/bin/qpdf");
+        let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/tests-data/sample.pdf");
+        let tmp = std::env::temp_dir().join(format!("modupdf-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let out = |n: &str| tmp.join(n).display().to_string();
+        let locked = out("locked.pdf");
+        modupdf_engine::qpdf::encrypt(Path::new(sample), Path::new(&locked), "1234", "1234").unwrap();
+        let open = || doc::open_pdf(locked.clone(), Some("1234".into())).doc.expect("open");
+        let still_locked = |p: &str| {
+            let plain = doc::open_pdf(p.to_string(), None);
+            assert!(plain.locked && plain.doc.is_none(), "암호가 풀림: {p}");
+            assert!(doc::open_pdf(p.to_string(), Some("1234".into())).doc.is_some(), "암호로 안 열림: {p}");
+        };
+
+        save::save_pdf(open().id, out("a.pdf")).unwrap();
+        save_with(open().id, out("b.pdf"), r##"{"watermark":{"text":"사본","fontSizePt":60,"color":"#888888","opacity":0.25,"angleDeg":45}}"##.into()).unwrap();
+        save_with(open().id, out("c.pdf"), r#"{"permissions":{"allowPrint":false,"allowCopy":false,"allowEdit":false},"password":{"user":"","owner":"pw"}}"#.into()).unwrap();
+        resize_pages(open().id, out("d.pdf"), "a5".into(), 100.0).unwrap();
+        nup(open().id, out("e.pdf"), 2, 1, true).unwrap();
+        split_regions(open().id, out("f.pdf"), 2, 1).unwrap();
+        tools::compress_pdf(open().id, out("g.pdf"), 100, 60).unwrap();
+        let d = open();
+        tools::save_selected(d.id, vec![d.pages[0].id], out("h.pdf")).unwrap();
+        for name in ["a", "b", "c", "d", "e", "f", "g", "h"] {
+            still_locked(&out(&format!("{name}.pdf")));
+        }
+        let parts_dir = out("parts");
+        std::fs::create_dir_all(&parts_dir).unwrap();
+        for part in split_document(open().id, r#"{"kind":"single"}"#.into(), parts_dir).unwrap() {
+            still_locked(&part);
+        }
+        // 가리기 안전 저장
+        let d = open();
+        edit::add_mask(d.id, d.pages[0].id, edit::EditRect { x: 0.1, y: 0.1, w: 0.2, h: 0.05 }).unwrap();
+        assert!(edit::save_edit(d.id, out("masked.pdf"), None, false, true, false).unwrap().ok);
+        still_locked(&out("masked.pdf"));
+        // 암호 해제는 풀려야 한다
+        edit::save_edit(open().id, out("open.pdf"), None, false, false, true).unwrap();
+        assert!(doc::open_pdf(out("open.pdf"), None).doc.is_some());
+        // OCR 적용(앱 안 복사본 교체)
+        let copy = out("copy.pdf");
+        std::fs::copy(&locked, &copy).unwrap();
+        let d = doc::open_pdf(copy.clone(), Some("1234".into())).doc.unwrap();
+        let page = d.pages.last().unwrap().id;
+        ocr::apply_ocr(d.id, vec![ocr::OcrPage { page_id: page, lines: vec![ocr::OcrLine { text: "인식".into(), x: 0.1, y: 0.1, w: 0.2, h: 0.05 }] }]).unwrap();
+        ocr::write_ocr_into(d.id, copy.clone(), Some("1234".into())).unwrap();
+        still_locked(&copy);
+        std::fs::remove_dir_all(&tmp).ok();
     }
 }

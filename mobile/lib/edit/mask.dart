@@ -48,6 +48,14 @@ class _MaskEditorState extends State<_MaskEditor> {
   doc_api.PdfPageInfo get page => widget.doc.pages[index];
   final shots = <int, Future<Uint8List>>{};
   bool applied = false;
+
+  /// 최근 본 쪽 3장만 들고 있는다
+  void trim() {
+    while (shots.length > 3) {
+      shots.remove(shots.keys.first);
+    }
+  }
+
   final candidates = <edit_api.MaskCandidate>[];
   final manualRects = <(int, Rect)>[];
   final selected = <BigInt>{};
@@ -70,6 +78,7 @@ class _MaskEditorState extends State<_MaskEditor> {
         doc: widget.doc.id,
         kinds: const ['rrn', 'phone', 'email', 'account', 'card', 'biz', 'license', 'passport'],
       );
+      if (!mounted) return;
       setState(() {
         candidates
           ..clear()
@@ -91,6 +100,7 @@ class _MaskEditorState extends State<_MaskEditor> {
     }
     try {
       final r = await edit_api.findWords(doc: widget.doc.id, words: [q]);
+      if (!mounted) return;
       setState(() {
         candidates
           ..clear()
@@ -173,7 +183,13 @@ class _MaskEditorState extends State<_MaskEditor> {
         store: widget.target.store,
         suggestedName: '${widget.target.stem}_가림',
         write: (p) async {
-          final v = await edit_api.saveEdit(doc: widget.doc.id, path: p, stripHidden: false, safe: true);
+          final v = await edit_api.saveEdit(
+            doc: widget.doc.id,
+            path: p,
+            stripHidden: false,
+            safe: true,
+            decrypt: false,
+          );
           if (!v.ok) {
             final f = File(p);
             if (f.existsSync()) f.deleteSync();
@@ -204,7 +220,14 @@ class _MaskEditorState extends State<_MaskEditor> {
         store: widget.target.store,
         suggestedName: '${widget.target.stem}$suffix',
         write: (p) async {
-          await edit_api.saveEdit(doc: widget.doc.id, path: p, password: password, stripHidden: strip, safe: false);
+          await edit_api.saveEdit(
+            doc: widget.doc.id,
+            path: p,
+            password: password,
+            stripHidden: strip,
+            safe: false,
+            decrypt: decrypt,
+          );
         },
       );
       if (path != null && mounted) Navigator.pop(context, path);
@@ -262,7 +285,14 @@ class _MaskEditorState extends State<_MaskEditor> {
               padding: const EdgeInsets.all(12),
               children: [
                 if (widget.doc.pages.length > 1)
-                  PageSwitch(index, widget.doc.pages.length, (i) => setState(() => index = i)),
+                  PageSwitch(
+                    index,
+                    widget.doc.pages.length,
+                    (i) => setState(() {
+                      index = i;
+                      trim();
+                    }),
+                  ),
                 SizedBox(
                   width: w,
                   height: h,

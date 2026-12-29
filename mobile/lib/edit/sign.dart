@@ -196,7 +196,7 @@ class _SignEditorState extends State<_SignEditor> {
         context,
         store: widget.target.store,
         suggestedName: '${widget.target.stem}_서명',
-        write: (p) => edit_api.saveEdit(doc: widget.doc.id, path: p, stripHidden: false, safe: false),
+        write: (p) => edit_api.saveEdit(doc: widget.doc.id, path: p, stripHidden: false, safe: false, decrypt: false),
       );
       if (path != null && mounted) Navigator.pop(context, path);
     } catch (e) {
@@ -243,7 +243,16 @@ class _SignEditorState extends State<_SignEditor> {
               child: Column(
                 children: [
                   if (widget.doc.pages.length > 1)
-                    PageSwitch(index, widget.doc.pages.length, (i) => setState(() => index = i)),
+                    PageSwitch(
+                      index,
+                      widget.doc.pages.length,
+                      (i) => setState(() {
+                        index = i;
+                        while (shots.length > 3) {
+                          shots.remove(shots.keys.first);
+                        }
+                      }),
+                    ),
                   SizedBox(
                     width: w,
                     height: h,

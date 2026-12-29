@@ -479,9 +479,10 @@ let api_ids = <Vec<u64>>::sse_decode(&mut deserializer);deserializer.end(); move
 let api_path = <String>::sse_decode(&mut deserializer);
 let api_password = <Option<String>>::sse_decode(&mut deserializer);
 let api_strip_hidden = <bool>::sse_decode(&mut deserializer);
-let api_safe = <bool>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
+let api_safe = <bool>::sse_decode(&mut deserializer);
+let api_decrypt = <bool>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
                     transform_result_sse::<_, String>((move ||  {
-                         let output_ok = crate::api::edit::save_edit(api_doc, api_path, api_password, api_strip_hidden, api_safe)?;   std::result::Result::Ok(output_ok)
+                         let output_ok = crate::api::edit::save_edit(api_doc, api_path, api_password, api_strip_hidden, api_safe, api_decrypt)?;   std::result::Result::Ok(output_ok)
                     })())
                 } })
             }fn wire__crate__api__save__save_pdf_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {

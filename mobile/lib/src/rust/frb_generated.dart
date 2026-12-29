@@ -301,6 +301,7 @@ abstract class RustLibApi extends BaseApi {
     String? password,
     required bool stripHidden,
     required bool safe,
+    required bool decrypt,
   });
 
   Future<void> crateApiSaveSavePdf({required int doc, required String path});
@@ -1742,6 +1743,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     String? password,
     required bool stripHidden,
     required bool safe,
+    required bool decrypt,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -1752,6 +1754,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_String(password, serializer);
           sse_encode_bool(stripHidden, serializer);
           sse_encode_bool(safe, serializer);
+          sse_encode_bool(decrypt, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -1764,7 +1767,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiEditSaveEditConstMeta,
-        argValues: [doc, path, password, stripHidden, safe],
+        argValues: [doc, path, password, stripHidden, safe, decrypt],
         apiImpl: this,
       ),
     );
@@ -1772,7 +1775,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiEditSaveEditConstMeta => const TaskConstMeta(
     debugName: "save_edit",
-    argNames: ["doc", "path", "password", "stripHidden", "safe"],
+    argNames: ["doc", "path", "password", "stripHidden", "safe", "decrypt"],
   );
 
   @override

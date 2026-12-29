@@ -44,8 +44,9 @@ class _OcrScreenState extends State<OcrScreen> {
   }
 
   Future<void> load() async {
+    PdfInfo? opened;
     try {
-      final opened = await widget.target.open();
+      opened = await widget.target.open();
       final blank = await pagesWithoutText(doc: opened.id);
       final s = await Server.load(widget.target.store);
       if (!mounted) {
@@ -58,6 +59,7 @@ class _OcrScreenState extends State<OcrScreen> {
         server = s;
       });
     } catch (e) {
+      if (opened != null && doc == null) await closePdf(doc: opened.id);
       if (mounted) setState(() => error = '$e');
     }
   }
@@ -140,75 +142,84 @@ class _OcrScreenState extends State<OcrScreen> {
   Widget build(BuildContext context) {
     final c = AppleColors.of(context);
     final all = texts.where((t) => t.isNotEmpty).join('\n\n');
-    return Scaffold(
-      appBar: AppBar(title: const Text('글자 인식(OCR)')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (doc == null && error == null) const LinearProgressIndicator(),
-              if (error != null) Text(error!, style: TextStyle(color: c.red)),
-              if (doc != null && todo.isEmpty) const Text('모든 쪽에 이미 글자가 있어 검색과 복사가 됩니다.'),
-              if (doc != null && todo.isNotEmpty && !done) ...[
-                Text('글자가 없는 쪽이 ${todo.length}쪽 있습니다.'),
-                const SizedBox(height: 12),
-                if (current != null && todo.length > 1) ...[
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: false, label: Text('전체 ${todo.length}쪽')),
-                      ButtonSegment(value: true, label: Text('지금 ${widget.target.page + 1}쪽만')),
-                    ],
-                    selected: {onlyThisPage},
-                    onSelectionChanged: running ? null : (v) => setState(() => onlyThisPage = v.first),
-                  ),
+    return PopScope(
+      // 인식 중에 나가면 닫힌 문서에 작업이 이어진다
+      canPop: !running,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('글자를 읽는 중입니다. 잠시만 기다려 주세요')));
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('글자 인식(OCR)')),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (doc == null && error == null) const LinearProgressIndicator(),
+                if (error != null) Text(error!, style: TextStyle(color: c.red)),
+                if (doc != null && todo.isEmpty) const Text('모든 쪽에 이미 글자가 있어 검색과 복사가 됩니다.'),
+                if (doc != null && todo.isNotEmpty && !done) ...[
+                  Text('글자가 없는 쪽이 ${todo.length}쪽 있습니다.'),
+                  const SizedBox(height: 12),
+                  if (current != null && todo.length > 1) ...[
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(value: false, label: Text('전체 ${todo.length}쪽')),
+                        ButtonSegment(value: true, label: Text('지금 ${widget.target.page + 1}쪽만')),
+                      ],
+                      selected: {onlyThisPage},
+                      onSelectionChanged: running ? null : (v) => setState(() => onlyThisPage = v.first),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (server?.role != null)
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: false, label: Text('휴대폰에서')),
+                        ButtonSegment(value: true, label: Text('서버 정밀')),
+                      ],
+                      selected: {precise},
+                      onSelectionChanged: running ? null : (v) => setState(() => precise = v.first),
+                    ),
                   const SizedBox(height: 8),
+                  Text(
+                    precise ? '쪽 그림이 서버로 전송됩니다. 쪽당 10초 안팎 걸립니다.' : '문서가 휴대폰 밖으로 나가지 않습니다.',
+                    style: TextStyle(color: c.sub, fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  if (running) ...[
+                    LinearProgressIndicator(value: count / chosen.length),
+                    const SizedBox(height: 8),
+                    Text('$count / ${chosen.length}쪽'),
+                  ] else
+                    FilledButton(onPressed: start, child: const Text('인식 시작')),
                 ],
-                if (server?.role != null)
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('휴대폰에서')),
-                      ButtonSegment(value: true, label: Text('서버 정밀')),
-                    ],
-                    selected: {precise},
-                    onSelectionChanged: running ? null : (v) => setState(() => precise = v.first),
+                if (done) ...[
+                  Expanded(
+                    child: Card(
+                      child: SingleChildScrollView(padding: const EdgeInsets.all(14), child: SelectableText(all)),
+                    ),
                   ),
-                const SizedBox(height: 8),
-                Text(
-                  precise ? '쪽 그림이 서버로 전송됩니다. 쪽당 10초 안팎 걸립니다.' : '문서가 휴대폰 밖으로 나가지 않습니다.',
-                  style: TextStyle(color: c.sub, fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                if (running) ...[
-                  LinearProgressIndicator(value: count / chosen.length),
                   const SizedBox(height: 8),
-                  Text('$count / ${chosen.length}쪽'),
-                ] else
-                  FilledButton(onPressed: start, child: const Text('인식 시작')),
-              ],
-              if (done) ...[
-                Expanded(
-                  child: Card(
-                    child: SingleChildScrollView(padding: const EdgeInsets.all(14), child: SelectableText(all)),
+                  FilledButton(onPressed: running ? null : applyHere, child: const Text('이 문서에 적용')),
+                  const SizedBox(height: 8),
+                  OutlinedButton(onPressed: running ? null : save, child: const Text('검색되는 새 PDF로 저장')),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: all));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('글자를 복사했습니다')));
+                    },
+                    child: const Text('글자 전체 복사'),
                   ),
-                ),
-                const SizedBox(height: 8),
-                FilledButton(onPressed: running ? null : applyHere, child: const Text('이 문서에 적용')),
-                const SizedBox(height: 8),
-                OutlinedButton(onPressed: running ? null : save, child: const Text('검색되는 새 PDF로 저장')),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: all));
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('글자를 복사했습니다')));
-                  },
-                  child: const Text('글자 전체 복사'),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

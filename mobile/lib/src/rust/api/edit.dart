@@ -99,12 +99,14 @@ Future<VerifyReply> saveEdit({
   String? password,
   required bool stripHidden,
   required bool safe,
+  required bool decrypt,
 }) => RustLib.instance.api.crateApiEditSaveEdit(
   doc: doc,
   path: path,
   password: password,
   stripHidden: stripHidden,
   safe: safe,
+  decrypt: decrypt,
 );
 
 Future<BigInt> addHighlight({

@@ -38,13 +38,16 @@ class _SaveScreenState extends State<_SaveScreen> {
     if (name.isEmpty) return;
     if (!name.toLowerCase().endsWith('.pdf')) name = '$name.pdf';
     setState(() => busy = true);
+    String? made;
     try {
       final stem = name.substring(0, name.length - 4);
       var path = '${widget.store.docsDir}/$name';
       for (var n = 2; File(path).existsSync(); n++) {
         path = '${widget.store.docsDir}/$stem ($n).pdf';
       }
+      made = path;
       await widget.write(path);
+      made = null;
       if (share) {
         await native.invokeMethod('share', path);
       } else {
@@ -58,6 +61,7 @@ class _SaveScreenState extends State<_SaveScreen> {
       }
       if (mounted) Navigator.pop(context, path);
     } catch (e) {
+      if (made != null && File(made).existsSync()) File(made).deleteSync();
       messenger.showSnackBar(SnackBar(content: Text('저장하지 못했습니다. $e')));
       if (mounted) setState(() => busy = false);
     }

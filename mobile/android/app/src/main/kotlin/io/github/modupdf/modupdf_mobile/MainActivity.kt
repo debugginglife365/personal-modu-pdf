@@ -37,6 +37,10 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "modupdf/native").apply {
             setMethodCallHandler { call, result ->
+                // 선택 창은 한 번에 하나만. 겹치면 앞 요청의 답이 사라진다
+                if (call.method in setOf("pick", "saveTo", "pickMany", "pickImage", "scan") && (pending != null || picking != null)) {
+                    return@setMethodCallHandler result.error("busy", "이미 선택 창이 열려 있습니다", null)
+                }
                 when (call.method) {
                     "model" -> result.success(android.os.Build.MODEL)
                     "workDir" -> {
@@ -67,11 +71,20 @@ class MainActivity : FlutterActivity() {
                                         put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/ModuPDF")
                                     }
                                     val target = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!
-                                    contentResolver.openOutputStream(target)!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+                                    try {
+                                        contentResolver.openOutputStream(target)!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+                                    } catch (e: Exception) {
+                                        contentResolver.delete(target, null, null)
+                                        throw e
+                                    }
                                 }
                             }
                             runOnUiThread { done.fold({ result.success(true) }, { result.error("save", "저장하지 못했습니다", null) }) }
                         }
+                    }
+                    "print" -> {
+                        printPdf(this@MainActivity, File(call.arguments as String))
+                        result.success(null)
                     }
                     "libDir" -> result.success(applicationInfo.nativeLibraryDir)
                     "docsDir" -> result.success(File(filesDir, "docs").apply { mkdirs() }.path)
@@ -205,7 +218,13 @@ class MainActivity : FlutterActivity() {
                 val value = runCatching<Any?> {
                     when (requestCode) {
                         2 -> uris.firstOrNull()?.let { target ->
-                            contentResolver.openOutputStream(target, "wt")!!.use { out -> File(saving!!).inputStream().use { it.copyTo(out) } }
+                            try {
+                                contentResolver.openOutputStream(target, "wt")!!.use { out -> File(saving!!).inputStream().use { it.copyTo(out) } }
+                            } catch (e: Exception) {
+                                // 반쯤 쓴 파일을 남기지 않는다
+                                runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, target) }
+                                throw e
+                            }
                             true
                         } ?: false
                         3 -> uris.map { copyIn(it) }
@@ -248,7 +267,7 @@ class MainActivity : FlutterActivity() {
         val ext = name.substring(dot)
         var target = File(dir, name)
         var n = 2
-        while (target.exists() && !target.readBytes().contentEquals(temp.readBytes())) target = File(dir, "$stem (${n++})$ext")
+        while (target.exists() && !sameContent(target, temp)) target = File(dir, "$stem (${n++})$ext")
         if (target.exists()) temp.delete() else temp.renameTo(target)
         if (!image) return target.path
         val jpeg = File(dir, "${target.nameWithoutExtension}.jpg")
@@ -267,6 +286,23 @@ class MainActivity : FlutterActivity() {
             } catch (e: Exception) {
                 android.util.Log.w("modupdf", "import failed: ${e.javaClass.name}")
                 runOnUiThread { result.error("import", "파일을 읽지 못했습니다", null) }
+            }
+        }
+    }
+}
+
+/** 큰 파일도 통째로 메모리에 올리지 않고 비교한다. */
+private fun sameContent(a: File, b: File): Boolean {
+    if (a.length() != b.length()) return false
+    a.inputStream().buffered().use { x ->
+        b.inputStream().buffered().use { y ->
+            val left = ByteArray(65536)
+            val right = ByteArray(65536)
+            while (true) {
+                val n = x.readNBytes(left, 0, left.size)
+                y.readNBytes(right, 0, right.size)
+                if (n == 0) return true
+                if (!left.contentEquals(right)) return false
             }
         }
     }

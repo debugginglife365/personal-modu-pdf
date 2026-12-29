@@ -1,5 +1,5 @@
 //! 쪽 정리·합치기·압축 연결부.
-use super::doc::{session, PdfPageInfo};
+use super::doc::{keep_password, session, PdfPageInfo};
 use modupdf_engine::{
     imagepdf::{write_image_pdf, ImgPage},
     render,
@@ -20,7 +20,9 @@ fn options(value: serde_json::Value) -> Result<SaveOptions, String> {
 }
 
 fn write(s: &Session, doc: u32, path: &str, opts: &SaveOptions, ids: Option<&[u64]>) -> Result<(), String> {
-    s.save_document(doc, Path::new(path), opts, ids, &|_, _| {}).map(|_| ()).map_err(|e| e.message)
+    let mut opts = opts.clone();
+    keep_password(doc, &mut opts);
+    s.save_document(doc, Path::new(path), &opts, ids, &|_, _| {}).map(|_| ()).map_err(|e| e.message)
 }
 
 pub fn rotate_pages(doc: u32, ids: Vec<u64>) -> Result<Vec<PdfPageInfo>, String> {

@@ -8,7 +8,7 @@ import 'doc.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `err`, `files_in`, `pages`, `parse`, `save_new`, `save`
+// These functions are ignored because they are not marked as `pub`: `err`, `files_in`, `pages`, `parse`, `save_as`, `save_new`
 
 /// 저장 설정(JSON)으로 새 파일: 워터마크, 쪽 번호, 인쇄·복사 제한, 문서 정보, 다른 PDF 겹치기
 Future<void> saveWith({

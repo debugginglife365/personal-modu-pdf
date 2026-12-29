@@ -2,12 +2,25 @@
 use modupdf_engine::{
     render::{self, Fmt, RenderOpts},
     text,
-    types::{Page, TocItem},
+    types::{Page, Passwords, SaveOptions, TocItem},
     Session,
 };
-use std::{path::Path, sync::LazyLock, sync::Mutex, sync::MutexGuard};
+use std::{collections::HashMap, path::Path, sync::LazyLock, sync::Mutex, sync::MutexGuard};
 
 static SESSION: LazyLock<Mutex<Session>> = LazyLock::new(|| Mutex::new(Session::new()));
+
+/// 문서를 열 때 쓴 암호. 새 파일로 저장할 때도 같은 암호를 걸어 보호가 풀리지 않게 한다
+static PASSWORDS: LazyLock<Mutex<HashMap<u32, String>>> = LazyLock::new(Default::default);
+
+pub(crate) fn keep_password(doc: u32, options: &mut SaveOptions) {
+    let Some(password) = PASSWORDS.lock().unwrap_or_else(|e| e.into_inner()).get(&doc).cloned() else { return };
+    match &mut options.password {
+        None => options.password = Some(Passwords { user: password.clone(), owner: password }),
+        // 인쇄·복사 제한만 정한 경우에도 열기 암호는 남긴다
+        Some(p) if p.user.is_empty() => p.user = password,
+        Some(_) => {}
+    }
+}
 
 pub(crate) fn session() -> MutexGuard<'static, Session> {
     SESSION.lock().unwrap_or_else(|e| e.into_inner())
@@ -61,7 +74,13 @@ const MAX_HITS: usize = 500;
 
 pub fn open_pdf(path: String, password: Option<String>) -> OpenReply {
     match session().open_path(Path::new(&path), password.as_deref()) {
-        Ok((d, _)) => OpenReply {
+        Ok((d, _)) => {
+            if d.encrypted {
+                if let Some(p) = &password {
+                    PASSWORDS.lock().unwrap_or_else(|e| e.into_inner()).insert(d.id, p.clone());
+                }
+            }
+            OpenReply {
             doc: Some(PdfInfo {
                 id: d.id,
                 pages: d.pages.iter().map(|p| {
@@ -71,7 +90,8 @@ pub fn open_pdf(path: String, password: Option<String>) -> OpenReply {
             }),
             locked: false,
             error: None,
-        },
+            }
+        }
         Err(e) => OpenReply { doc: None, locked: e.code.starts_with("PASSWORD_"), error: Some(e.message) },
     }
 }
@@ -82,6 +102,7 @@ pub fn render_page(doc: u32, page_id: u64, width: u32) -> Result<Vec<u8>, String
 }
 
 pub fn close_pdf(doc: u32) {
+    PASSWORDS.lock().unwrap_or_else(|e| e.into_inner()).remove(&doc);
     let _ = session().close_document(doc);
 }
 

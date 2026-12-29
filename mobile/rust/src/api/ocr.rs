@@ -48,6 +48,13 @@ pub fn write_ocr_into(doc: u32, path: String, password: Option<String>) -> Resul
     session()
         .save_document(doc, Path::new(&temp), &opts, None, &|_, _| {})
         .map_err(|e| e.message)?;
+    let pages = session().doc(doc).map_err(|e| e.message)?.pages.iter().filter(|p| !p.deleted).count();
+    let mut check = modupdf_engine::Session::new();
+    let opened = check.open_bytes("check", std::fs::read(&temp).map_err(|e| e.to_string())?, opts.password.as_ref().map(|p| p.user.as_str()));
+    if opened.map(|d| d.pages.len()).ok() != Some(pages) {
+        let _ = std::fs::remove_file(&temp);
+        return Err("적용한 결과를 확인하지 못해 원래 문서를 그대로 두었습니다".into());
+    }
     std::fs::rename(&temp, &path).map_err(|e| {
         let _ = std::fs::remove_file(&temp);
         e.to_string()

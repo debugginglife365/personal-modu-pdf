@@ -1,5 +1,5 @@
 //! 저장 공통. 원본은 덮어쓰지 않고 새 파일을 만든다.
-use super::doc::session;
+use super::doc::{keep_password, session};
 use modupdf_engine::types::SaveOptions;
 use std::path::Path;
 
@@ -11,6 +11,7 @@ pub fn init_engine(lib_dir: String, font_dir: String) {
 
 /// 엔진 기본 설정으로 저장(오버레이·가리기 반영, 가린 쪽은 안전하게 다시 만든다).
 pub fn save_pdf(doc: u32, path: String) -> Result<(), String> {
-    let opts: SaveOptions = serde_json::from_value(serde_json::json!({})).map_err(|e| e.to_string())?;
+    let mut opts: SaveOptions = serde_json::from_value(serde_json::json!({})).map_err(|e| e.to_string())?;
+    keep_password(doc, &mut opts);
     session().save_document(doc, Path::new(&path), &opts, None, &|_, _| {}).map(|_| ()).map_err(|e| e.message)
 }

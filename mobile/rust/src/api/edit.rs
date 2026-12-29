@@ -1,6 +1,6 @@
 //! 서명·글자·마스킹·보안 연결부.
 
-use super::doc::session;
+use super::doc::{keep_password, session};
 use modupdf_engine::{render, types::{Align, ImageKind, MaskOrigin, Overlay, SaveMode, SaveOptions, TextKind}};
 
 #[derive(Clone)]
@@ -107,12 +107,15 @@ pub fn apply_masks(doc: u32, candidate_ids: Vec<u32>) -> Result<(), String> {
     session().mask_apply(doc, &ids, None).map(|_| ()).map_err(|e| e.message)
 }
 
-pub fn save_edit(doc: u32, path: String, password: Option<String>, strip_hidden: bool, safe: bool) -> Result<VerifyReply, String> {
+pub fn save_edit(doc: u32, path: String, password: Option<String>, strip_hidden: bool, safe: bool, decrypt: bool) -> Result<VerifyReply, String> {
     let mut o = SaveOptions::default();
     o.strip_hidden = strip_hidden;
     o.strip_annotations = strip_hidden;
     o.mode = if safe { SaveMode::SafeImage } else { SaveMode::Auto };
     o.password = password.map(|p| modupdf_engine::types::Passwords { user: p.clone(), owner: p });
+    if !decrypt {
+        keep_password(doc, &mut o);
+    }
     let r = session().save_document(doc, std::path::Path::new(&path), &o, None, &|_, _| {}).map_err(|e| e.message)?;
     let v = r.verify.unwrap_or_default();
     Ok(VerifyReply { ok: v.ok, chars_found: v.chars_found as u32, pages_checked: v.pages_checked as u32 })

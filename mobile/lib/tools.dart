@@ -52,7 +52,7 @@ class _ToolsScreen extends StatelessWidget {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
       return;
     }
-    if (!context.mounted) return;
+    if (!context.mounted) return closePdf(doc: doc.id);
     final saved = await saveScreen(
       context,
       store: target.store,

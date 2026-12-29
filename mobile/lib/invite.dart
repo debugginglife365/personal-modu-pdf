@@ -57,6 +57,7 @@ class _InviteScreenState extends State<InviteScreen> {
       'shareText',
       '모두의 PDF 초대 코드: $made\n'
           '앱 설치: https://github.com/debugginglife365/personal-modu-pdf/releases\n'
+          '(이름이 "모두의 PDF 안드로이드" 인 항목의 apk 파일)\n'
           '앱 오른쪽 위 ⋯ → 서버 정밀 OCR 에 코드를 넣어 주세요. 72시간 안에 한 번만 쓸 수 있습니다.',
     );
     await refresh();

@@ -158,9 +158,18 @@ class MoreTools extends StatelessWidget {
   }
 
   Future<void> info(BuildContext context) async {
-    final doc = await target.open();
-    final v = await documentInfo(doc: doc.id);
-    await closePdf(doc: doc.id);
+    final List<String> v;
+    try {
+      final doc = await target.open();
+      try {
+        v = await documentInfo(doc: doc.id);
+      } finally {
+        await closePdf(doc: doc.id);
+      }
+    } catch (e) {
+      if (context.mounted) _say(context, e);
+      return;
+    }
     if (!context.mounted) return;
     final a = await ask(context, '문서 정보', [
       Field.text('title', '제목', v[0]),
@@ -374,6 +383,10 @@ class MoreTools extends StatelessWidget {
         tool(Icons.notes, '글자만 저장(txt)', () => export(context, excel: false)),
         tool(Icons.table_chart_outlined, '표를 Excel 로', () => export(context, excel: true)),
         head('관리'),
+        tool(Icons.print_outlined, '인쇄', () async {
+          if (target.password != null) return _say(context, '암호 문서는 암호를 해제해 새로 저장한 뒤 인쇄해 주세요');
+          await native.invokeMethod('print', target.path);
+        }),
         tool(Icons.info_outline, '문서 정보', () => info(context)),
         tool(Icons.no_encryption_gmailerrorred_outlined, '인쇄·복사 제한', () => restrict(context)),
         tool(Icons.compare_arrows, '두 문서 비교', () => compare(context)),
