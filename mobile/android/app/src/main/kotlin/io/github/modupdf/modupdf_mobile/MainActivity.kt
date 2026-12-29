@@ -37,9 +37,15 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "modupdf/native").apply {
             setMethodCallHandler { call, result ->
-                // 선택 창은 한 번에 하나만. 겹치면 앞 요청의 답이 사라진다
-                if (call.method in setOf("pick", "saveTo", "pickMany", "pickImage", "scan") && (pending != null || picking != null)) {
-                    return@setMethodCallHandler result.error("busy", "이미 선택 창이 열려 있습니다", null)
+                // 새 선택 요청이 왔다는 것은 화면이 다시 눌린다는 뜻이다. 남아 있던 앞 요청은 빈 답으로 끝내고 진행한다
+                // (막아 두면 한 번의 실패 뒤에 모든 선택 창이 열리지 않는다)
+                if (call.method in setOf("saveTo", "pickMany", "pickImage", "scan")) {
+                    pending?.success(null)
+                    pending = null
+                }
+                if (call.method == "pick") {
+                    picking?.success(null)
+                    picking = null
                 }
                 when (call.method) {
                     "model" -> result.success(android.os.Build.MODEL)
@@ -149,13 +155,25 @@ class MainActivity : FlutterActivity() {
                             .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
                             .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
                             .build()
-                        pending = result
-                        GmsDocumentScanning.getClient(options).getStartScanIntent(this@MainActivity)
-                            .addOnSuccessListener { startIntentSenderForResult(it, 5, null, 0, 0, 0) }
-                            .addOnFailureListener {
-                                pending = null
-                                result.error("scan", "이 휴대폰에서는 스캔을 열 수 없습니다", null)
-                            }
+                        fun failed(e: Throwable) {
+                            android.util.Log.w("modupdf", "scan failed: ${e.javaClass.name}")
+                            pending = null
+                            result.error("scan", "이 휴대폰에서는 스캔을 열 수 없습니다", null)
+                        }
+                        try {
+                            GmsDocumentScanning.getClient(options).getStartScanIntent(this@MainActivity)
+                                .addOnSuccessListener {
+                                    try {
+                                        startIntentSenderForResult(it, 5, null, 0, 0, 0)
+                                    } catch (e: Exception) {
+                                        failed(e)
+                                    }
+                                }
+                                .addOnFailureListener { failed(it) }
+                            pending = result
+                        } catch (e: Exception) {
+                            failed(e)
+                        }
                     }
                     "shareText" -> {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String)

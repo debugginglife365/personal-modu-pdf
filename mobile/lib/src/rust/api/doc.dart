@@ -31,7 +31,7 @@ Future<SearchReply> searchPdf({required int doc, required String query}) =>
 Future<List<Outline>> outline({required int doc}) =>
     RustLib.instance.api.crateApiDocOutline(doc: doc);
 
-/// 쪽의 낱말과 위치(화면 기준 0~1, 읽는 순서). 화면에서 글자를 골라 복사할 때 쓴다
+/// 쪽의 글자와 위치(화면 기준 0~1, 읽는 순서). 빈칸·줄바꿈은 상자 너비가 0. 화면에서 글자를 골라 복사할 때 쓴다
 Future<List<PageWord>> pageWords({required int doc, required BigInt pageId}) =>
     RustLib.instance.api.crateApiDocPageWords(doc: doc, pageId: pageId);
 

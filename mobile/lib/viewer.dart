@@ -38,10 +38,12 @@ class _ViewerScreenState extends State<ViewerScreen> {
   int blank = 0;
   Hit? marked;
 
-  /// 글자 고르기: 쪽, 낱말, 고른 범위
+  /// 글자 고르기: 쪽, 글자들, 고른 범위(양 끝 포함)
   int? pickPage;
   List<PageWord> words = [];
-  int from = 0, to = 0;
+  int from = 0, to = 0, anchor = 0, anchorEnd = 0;
+  bool handling = false;
+  final pickedSheet = GlobalKey();
   String query = '';
 
   List<PdfPageInfo> get pages => widget.doc.pages;
@@ -87,14 +89,15 @@ class _ViewerScreenState extends State<ViewerScreen> {
     });
   }
 
-  /// [at] 은 쪽 안의 0~1 좌표. 가장 가까운 낱말
+  /// [at] 은 쪽 안의 0~1 좌표. 가장 가까운 글자(빈칸 제외)
   int nearest(List<PageWord> list, Offset at) {
     var best = 0;
     var dist = double.infinity;
     for (var i = 0; i < list.length; i++) {
       final w = list[i];
+      if (w.w == 0) continue;
       final dx = max(0.0, max(w.x - at.dx, at.dx - w.x - w.w)), dy = max(0.0, max(w.y - at.dy, at.dy - w.y - w.h));
-      final d = dx * dx + dy * dy * 4;
+      final d = dx * dx + dy * dy * 9;
       if (d < dist) {
         best = i;
         dist = d;
@@ -103,63 +106,127 @@ class _ViewerScreenState extends State<ViewerScreen> {
     return best;
   }
 
+  bool blankAt(List<PageWord> list, int i) => list[i].text.trim().isEmpty;
+
+  /// 길게 누르면 그 낱말부터 고른다
   Future<void> pickStart(int i, Offset at) async {
     final list = await pageWords(doc: widget.doc.id, pageId: pages[i].id);
     if (!mounted) return;
-    if (list.isEmpty) {
+    if (list.every((w) => w.w == 0)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('이 쪽에는 고를 글자가 없습니다')));
       return;
     }
-    final hit = nearest(list, at);
+    var a = nearest(list, at), b = a;
+    while (a > 0 && !blankAt(list, a - 1)) {
+      a--;
+    }
+    while (b < list.length - 1 && !blankAt(list, b + 1)) {
+      b++;
+    }
+    HapticFeedback.selectionClick();
     setState(() {
       pickPage = i;
       words = list;
-      from = to = hit;
+      from = anchor = a;
+      to = anchorEnd = b;
     });
   }
 
-  /// 고르는 중에 누르면 그 낱말까지 넓힌다
-  void pickTo(int i, Offset at) {
-    if (pickPage != i) return setState(() => pickPage = null);
+  /// 누른 채 끌면 처음 낱말에서 손가락까지
+  void pickDrag(Offset at) {
+    if (pickPage == null) return;
     final hit = nearest(words, at);
     setState(() {
-      if (hit < from) {
-        from = hit;
+      from = min(anchor, hit);
+      to = max(anchorEnd, hit);
+    });
+  }
+
+  /// 손잡이를 끄는 동안. 손가락에 가려지지 않게 조금 위의 글자를 잡는다
+  void handleMove(Offset global, bool start) {
+    final box = pickedSheet.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final local = box.globalToLocal(global - const Offset(0, 28));
+    final hit = nearest(words, Offset(local.dx / box.size.width, local.dy / box.size.height));
+    setState(() {
+      if (start) {
+        from = min(hit, to);
       } else {
-        to = hit;
+        to = max(hit, from);
       }
     });
   }
 
-  String get picked => words.sublist(from, to + 1).map((w) => w.text).join(' ');
+  String get picked => words.sublist(from, to + 1).map((w) => w.text).join().trim();
+
+  /// 고른 글자의 상자를 줄 단위로 합친다
+  List<Rect> pickedLines() {
+    final lines = <Rect>[];
+    for (final w in words.sublist(from, to + 1)) {
+      if (w.w == 0) continue;
+      final r = Rect.fromLTWH(w.x, w.y, w.w, w.h);
+      if (lines.isNotEmpty && (lines.last.center.dy - r.center.dy).abs() < r.height * .6 && r.left >= lines.last.left) {
+        lines.last = lines.last.expandToInclude(r);
+      } else {
+        lines.add(r);
+      }
+    }
+    return lines;
+  }
+
+  /// 고른 범위의 처음과 끝에 붙는 손잡이. 끄는 동안에는 화면이 밀리지 않는다
+  Widget handle(Offset at, bool start) => Positioned(
+    // 줄이 늘어나 형광 상자 수가 바뀌어도 끌던 손잡이가 다른 것으로 바뀌지 않게
+    key: ValueKey(start),
+    // 양 끝에서 바깥으로 비켜 두어 고른 글자를 덜 가린다
+    left: at.dx - 22 + (start ? -6 : 6),
+    top: at.dy - 4,
+    width: 44,
+    height: 44,
+    child: Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => setState(() => handling = true),
+      onPointerMove: (e) => handleMove(e.position, start),
+      onPointerUp: (_) => setState(() => handling = false),
+      onPointerCancel: (_) => setState(() => handling = false),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Container(
+          width: 14,
+          height: 14,
+          decoration: const BoxDecoration(color: Color(0xFF007AFF), shape: BoxShape.circle),
+        ),
+      ),
+    ),
+  );
 
   Widget pickBar() => Material(
     color: AppleColors.of(context).card,
-    child: ListTile(
-      title: Text(picked, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: const Text('다른 낱말을 누르면 거기까지 고릅니다.'),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            tooltip: '쪽 전체',
-            icon: const Icon(Icons.select_all),
-            onPressed: () => setState(() {
-              from = 0;
-              to = words.length - 1;
-            }),
-          ),
-          IconButton(
-            tooltip: '복사',
-            icon: const Icon(Icons.copy),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: picked));
-              setState(() => pickPage = null);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('복사했습니다')));
-            },
-          ),
-          IconButton(tooltip: '닫기', icon: const Icon(Icons.close), onPressed: () => setState(() => pickPage = null)),
-        ],
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
+          children: [
+            Expanded(child: Text(picked.replaceAll('\n', ' '), maxLines: 2, overflow: TextOverflow.ellipsis)),
+            TextButton(
+              onPressed: () => setState(() {
+                from = 0;
+                to = words.length - 1;
+              }),
+              child: const Text('전체'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: picked));
+                setState(() => pickPage = null);
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('복사했습니다')));
+              },
+              child: const Text('복사'),
+            ),
+            IconButton(tooltip: '닫기', icon: const Icon(Icons.close), onPressed: () => setState(() => pickPage = null)),
+          ],
+        ),
       ),
     ),
   );
@@ -186,36 +253,39 @@ class _ViewerScreenState extends State<ViewerScreen> {
     final ratio = MediaQuery.devicePixelRatioOf(context);
     return Scaffold(
       backgroundColor: c.fill,
-      bottomNavigationBar: AppleTabBar(
-        child: NavigationBar(
-          selectedIndex: 0,
-          indicatorColor: Colors.transparent,
-          labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12, color: c.text)),
-          onDestinationSelected: (i) => edit([openSign, openMask, openPages, openTools][i]),
-          destinations: [
-            NavigationDestination(
-              icon: Icon(Icons.draw_outlined, color: c.text),
-              selectedIcon: Icon(Icons.draw_outlined, color: c.text),
-              label: '서명·글자',
+      // 글자를 고르는 동안에는 아래 막대가 복사 막대로 바뀐다(문서가 밀리지 않는다)
+      bottomNavigationBar: pickPage != null
+          ? pickBar()
+          : AppleTabBar(
+              child: NavigationBar(
+                selectedIndex: 0,
+                indicatorColor: Colors.transparent,
+                labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12, color: c.text)),
+                onDestinationSelected: (i) => edit([openSign, openMask, openPages, openTools][i]),
+                destinations: [
+                  NavigationDestination(
+                    icon: Icon(Icons.draw_outlined, color: c.text),
+                    selectedIcon: Icon(Icons.draw_outlined, color: c.text),
+                    label: '서명·글자',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.visibility_off_outlined, color: c.text),
+                    selectedIcon: Icon(Icons.visibility_off_outlined, color: c.text),
+                    label: '마스킹',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.grid_view_outlined, color: c.text),
+                    selectedIcon: Icon(Icons.grid_view_outlined, color: c.text),
+                    label: '쪽 정리',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.menu, color: c.text),
+                    selectedIcon: Icon(Icons.menu, color: c.text),
+                    label: '도구',
+                  ),
+                ],
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.visibility_off_outlined, color: c.text),
-              selectedIcon: Icon(Icons.visibility_off_outlined, color: c.text),
-              label: '마스킹',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.grid_view_outlined, color: c.text),
-              selectedIcon: Icon(Icons.grid_view_outlined, color: c.text),
-              label: '쪽 정리',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.menu, color: c.text),
-              selectedIcon: Icon(Icons.menu, color: c.text),
-              label: '도구',
-            ),
-          ],
-        ),
-      ),
       appBar: AppBar(
         title: Text(
           widget.path.split('/').last.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), ''),
@@ -236,7 +306,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
         top: false,
         child: Column(
           children: [
-            if (pickPage != null) pickBar(),
             if (blank > 0)
               Material(
                 color: c.card,
@@ -272,11 +341,11 @@ class _ViewerScreenState extends State<ViewerScreen> {
                         child: InteractiveViewer(
                           transformationController: zoom,
                           maxScale: 5,
-                          panEnabled: zoomed,
+                          panEnabled: zoomed && !handling,
                           onInteractionEnd: (_) => setState(() => zoomed = zoom.value.getMaxScaleOnAxis() > 1.01),
                           child: ListView.builder(
                             controller: scroll,
-                            physics: zoomed || fingers > 1 ? const NeverScrollableScrollPhysics() : null,
+                            physics: zoomed || fingers > 1 || handling ? const NeverScrollableScrollPhysics() : null,
                             padding: const EdgeInsets.fromLTRB(_gap, _gap, _gap, 64),
                             itemCount: pages.length,
                             itemBuilder: (_, i) => sheet(i, width, pixels),
@@ -314,10 +383,12 @@ class _ViewerScreenState extends State<ViewerScreen> {
   Widget sheet(int i, double width, int pixels) {
     final height = width * pages[i].height / pages[i].width;
     Offset unit(Offset p) => Offset(p.dx / width, p.dy / height);
+    final chosen = pickPage == i;
     return GestureDetector(
       onLongPressStart: (d) => pickStart(i, unit(d.localPosition)),
-      onTapUp: pickPage == null ? null : (d) => pickTo(i, unit(d.localPosition)),
-      child: paper(i, width, height, pixels),
+      onLongPressMoveUpdate: (d) => pickDrag(unit(d.localPosition)),
+      onTap: pickPage == null ? null : () => setState(() => pickPage = null),
+      child: KeyedSubtree(key: chosen ? pickedSheet : null, child: paper(i, width, height, pixels)),
     );
   }
 
@@ -338,17 +409,22 @@ class _ViewerScreenState extends State<ViewerScreen> {
           if (!shot.hasData) return const Center(child: CircularProgressIndicator());
           return Stack(
             fit: StackFit.expand,
+            clipBehavior: Clip.none,
             children: [
               Image.memory(shot.data!, fit: BoxFit.fill, gaplessPlayback: true),
               if (pickPage == i)
-                for (final w in words.sublist(from, to + 1))
+                for (final r in pickedLines())
                   Positioned(
-                    left: w.x * width,
-                    top: w.y * height,
-                    width: w.w * width,
-                    height: w.h * height,
+                    left: r.left * width,
+                    top: r.top * height,
+                    width: r.width * width,
+                    height: r.height * height,
                     child: const ColoredBox(color: Color(0x553B82F6)),
                   ),
+              if (pickPage == i && pickedLines().isNotEmpty) ...[
+                handle(Offset(pickedLines().first.left * width, pickedLines().first.bottom * height), true),
+                handle(Offset(pickedLines().last.right * width, pickedLines().last.bottom * height), false),
+              ],
               if (marked?.page == i)
                 for (final b in marked!.boxes)
                   Positioned(

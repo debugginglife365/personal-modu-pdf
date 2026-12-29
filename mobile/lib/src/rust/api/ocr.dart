@@ -7,6 +7,8 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `replace_checked`
+
 /// 글자가 없어 인식이 필요한 쪽
 Future<Uint64List> pagesWithoutText({required int doc}) =>
     RustLib.instance.api.crateApiOcrPagesWithoutText(doc: doc);
