@@ -3,6 +3,11 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/apple_theme.dart';
+import 'package:modupdf_mobile/edit/mask.dart';
+import 'package:modupdf_mobile/edit/sign.dart';
+import 'package:modupdf_mobile/pages.dart';
+import 'package:modupdf_mobile/target.dart';
+import 'package:modupdf_mobile/tools.dart';
 import 'package:modupdf_mobile/search.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart';
 import 'package:modupdf_mobile/store.dart';
@@ -10,9 +15,11 @@ import 'package:modupdf_mobile/store.dart';
 const _gap = 12.0;
 
 class ViewerScreen extends StatefulWidget {
-  const ViewerScreen(this.doc, this.path, {super.key});
+  const ViewerScreen(this.doc, this.path, {super.key, this.password, required this.store});
   final PdfInfo doc;
   final String path;
+  final String? password;
+  final Store store;
 
   @override
   State<ViewerScreen> createState() => _ViewerScreenState();
@@ -79,12 +86,30 @@ class _ViewerScreenState extends State<ViewerScreen> {
     jump(result.page, result.hit?.boxes.firstOrNull?.y);
   }
 
+  Future<void> edit(Future<String?> Function(BuildContext, Target) screen) async {
+    final saved = await screen(context, Target(widget.path, widget.password, page, widget.store));
+    if (saved != null && mounted) Navigator.pop(context, saved);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppleColors.of(context);
     final ratio = MediaQuery.devicePixelRatioOf(context);
     return Scaffold(
       backgroundColor: c.fill,
+      bottomNavigationBar: AppleTabBar(
+        child: NavigationBar(
+          selectedIndex: 0,
+          indicatorColor: Colors.transparent,
+          onDestinationSelected: (i) => edit([openSign, openMask, openPages, openTools][i]),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.draw_outlined), label: '서명·글자'),
+            NavigationDestination(icon: Icon(Icons.visibility_off_outlined), label: '마스킹'),
+            NavigationDestination(icon: Icon(Icons.grid_view_outlined), label: '쪽 정리'),
+            NavigationDestination(icon: Icon(Icons.menu), label: '도구'),
+          ],
+        ),
+      ),
       appBar: AppBar(
         title: Text(
           widget.path.split('/').last.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), ''),

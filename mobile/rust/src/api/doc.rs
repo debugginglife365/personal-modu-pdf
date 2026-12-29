@@ -9,7 +9,7 @@ use std::{path::Path, sync::LazyLock, sync::Mutex, sync::MutexGuard};
 
 static SESSION: LazyLock<Mutex<Session>> = LazyLock::new(|| Mutex::new(Session::new()));
 
-fn session() -> MutexGuard<'static, Session> {
+pub(crate) fn session() -> MutexGuard<'static, Session> {
     SESSION.lock().unwrap_or_else(|e| e.into_inner())
 }
 

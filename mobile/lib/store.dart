@@ -24,6 +24,9 @@ class Recent {
 class Store extends ChangeNotifier {
   Store(this._file);
   final File _file;
+
+  /// 앱 안 문서 폴더
+  String get docsDir => _file.parent.path;
   List<Recent> recent = [];
   ThemeMode theme = ThemeMode.system;
 

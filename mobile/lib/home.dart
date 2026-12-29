@@ -44,8 +44,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (busy || !mounted) return;
     setState(() => busy = true);
     var reply = await openPdf(path: path);
+    String? password;
     while (reply.locked && mounted) {
-      final password = await askPassword(reply.error ?? '암호가 필요합니다');
+      password = await askPassword(reply.error ?? '암호가 필요합니다');
       if (password == null) break;
       reply = await openPdf(path: path, password: password);
     }
@@ -58,8 +59,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     store.opened(path, doc.pages.length);
     final navigator = Navigator.of(context)..popUntil((r) => r.isFirst);
-    await navigator.push(MaterialPageRoute<void>(builder: (_) => ViewerScreen(doc, path)));
+    final saved = await navigator.push(
+      MaterialPageRoute<String>(
+        builder: (_) => ViewerScreen(doc, path, password: password, store: store),
+      ),
+    );
     await closePdf(doc: doc.id);
+    // 편집해서 새로 저장했으면 그 파일을 이어서 연다
+    if (saved != null) await open(saved);
   }
 
   Future<String?> askPassword(String message) {

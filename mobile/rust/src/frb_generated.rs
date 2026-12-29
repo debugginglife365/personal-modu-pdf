@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
                     default_rust_auto_opaque = RustAutoOpaqueMoi,
                 );
                 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -506006735;
+                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 2021042980;
             
 
 // Section: executor
@@ -74,6 +74,15 @@ fn wire__crate__api__doc__close_pdf_impl(port_: flutter_rust_bridge::for_generat
                          let output_ok = Ok::<_, ()>({ crate::api::simple::init_app(); })?;   std::result::Result::Ok(output_ok)
                     })())
                 } })
+            }fn wire__crate__api__save__init_engine_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "init_engine", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_lib_dir = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
+                    transform_result_sse::<_, ()>((move ||  {
+                         let output_ok = Ok::<_, ()>({ crate::api::save::init_engine(api_lib_dir); })?;   std::result::Result::Ok(output_ok)
+                    })())
+                } })
             }fn wire__crate__api__doc__open_pdf_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "open_pdf", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
@@ -102,6 +111,16 @@ let api_page_id = <u64>::sse_decode(&mut deserializer);
 let api_width = <u32>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
                     transform_result_sse::<_, String>((move ||  {
                          let output_ok = crate::api::doc::render_page(api_doc, api_page_id, api_width)?;   std::result::Result::Ok(output_ok)
+                    })())
+                } })
+            }fn wire__crate__api__save__save_pdf_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "save_pdf", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_doc = <u32>::sse_decode(&mut deserializer);
+let api_path = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
+                    transform_result_sse::<_, String>((move ||  {
+                         let output_ok = crate::api::save::save_pdf(api_doc, api_path)?;   std::result::Result::Ok(output_ok)
                     })())
                 } })
             }fn wire__crate__api__doc__search_pdf_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
@@ -294,10 +313,12 @@ return crate::api::doc::SearchReply{hits: var_hits, pages_without_text: var_page
                     match func_id {
                         1 => wire__crate__api__doc__close_pdf_impl(port, ptr, rust_vec_len, data_len),
 3 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
-4 => wire__crate__api__doc__open_pdf_impl(port, ptr, rust_vec_len, data_len),
-5 => wire__crate__api__doc__outline_impl(port, ptr, rust_vec_len, data_len),
-6 => wire__crate__api__doc__render_page_impl(port, ptr, rust_vec_len, data_len),
-7 => wire__crate__api__doc__search_pdf_impl(port, ptr, rust_vec_len, data_len),
+4 => wire__crate__api__save__init_engine_impl(port, ptr, rust_vec_len, data_len),
+5 => wire__crate__api__doc__open_pdf_impl(port, ptr, rust_vec_len, data_len),
+6 => wire__crate__api__doc__outline_impl(port, ptr, rust_vec_len, data_len),
+7 => wire__crate__api__doc__render_page_impl(port, ptr, rust_vec_len, data_len),
+8 => wire__crate__api__save__save_pdf_impl(port, ptr, rust_vec_len, data_len),
+9 => wire__crate__api__doc__search_pdf_impl(port, ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }

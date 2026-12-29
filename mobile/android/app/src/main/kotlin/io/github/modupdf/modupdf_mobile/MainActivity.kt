@@ -16,6 +16,8 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var picking: MethodChannel.Result? = null
     private var launchUri: Uri? = null
+    private var pending: MethodChannel.Result? = null
+    private var saving: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 화면이 다시 만들어질 때는 같은 문서를 또 열지 않는다
@@ -44,6 +46,34 @@ class MainActivity : FlutterActivity() {
                         startActivity(Intent.createChooser(send, "공유"))
                         result.success(null)
                     }
+                    // 사용자가 고른 곳(다운로드 등)에 복사
+                    "saveTo" -> {
+                        pending = result
+                        saving = call.arguments as String
+                        startActivityForResult(
+                            Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType("application/pdf").putExtra(Intent.EXTRA_TITLE, File(saving!!).name), 2,
+                        )
+                    }
+                    // 합치기용: PDF와 사진 여러 개를 골라 앱 안으로 복사한 경로 목록
+                    "pickMany" -> {
+                        pending = result
+                        startActivityForResult(
+                            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                                .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
+                                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 3,
+                        )
+                    }
+                    // 도장·서명 그림: 고른 사진의 바이트
+                    "pickImage" -> {
+                        pending = result
+                        startActivityForResult(
+                            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 4,
+                        )
+                    }
+                    // 서명 보관: Android Keystore 키로 암호화·복호화
+                    "seal" -> result.success(Vault.seal(call.arguments as ByteArray))
+                    "unseal" -> result.success(runCatching { Vault.unseal(call.arguments as ByteArray) }.getOrNull())
                     else -> result.notImplemented()
                 }
             }
@@ -63,6 +93,29 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode in 2..4) {
+            val result = pending ?: return
+            pending = null
+            val ok = resultCode == Activity.RESULT_OK
+            val uris = if (!ok) emptyList() else data?.clipData?.let { c -> (0 until c.itemCount).map { c.getItemAt(it).uri } }
+                ?: listOfNotNull(data?.data)
+            thread {
+                val value = runCatching<Any?> {
+                    when (requestCode) {
+                        2 -> uris.firstOrNull()?.let { target ->
+                            contentResolver.openOutputStream(target, "wt")!!.use { out -> File(saving!!).inputStream().use { it.copyTo(out) } }
+                            true
+                        } ?: false
+                        3 -> uris.map { copyIn(it) }
+                        else -> uris.firstOrNull()?.let { contentResolver.openInputStream(it)!!.use { s -> s.readBytes() } }
+                    }
+                }
+                runOnUiThread {
+                    value.fold({ result.success(it) }, { result.error("file", "파일을 처리하지 못했습니다", null) })
+                }
+            }
+            return
+        }
         if (requestCode != 1) return
         val result = picking ?: return
         picking = null
@@ -77,25 +130,34 @@ class MainActivity : FlutterActivity() {
         else -> null
     }?.takeIf { it.scheme == "content" }  // 다른 앱이 이 앱의 내부 파일 경로를 넘기지 못하게
 
-    /** 받은 문서를 앱 안으로 복사한다. 같은 이름이면 (2), (3)을 붙인다. */
+    /** 받은 파일을 앱 안으로 복사한다. 같은 이름의 다른 파일이 있으면 (2), (3)을 붙인다. */
+    private fun copyIn(uri: Uri): String {
+        val raw = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        var name = (raw ?: "문서.pdf").substringAfterLast('/').replace(Regex("[\\\\:*?\"<>|\\p{Cc}]"), "_").takeLast(120)
+        val type = contentResolver.getType(uri).orEmpty()
+        val image = type.startsWith("image/")
+        if (!image && !name.lowercase().endsWith(".pdf")) name += ".pdf"
+        val dir = File(if (image) cacheDir else filesDir, "docs").apply { mkdirs() }
+        val temp = File.createTempFile("recv", ".part", dir)
+        contentResolver.openInputStream(uri)!!.use { input -> temp.outputStream().use { input.copyTo(it) } }
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        val stem = name.substring(0, dot)
+        val ext = name.substring(dot)
+        var target = File(dir, name)
+        var n = 2
+        while (target.exists() && !target.readBytes().contentEquals(temp.readBytes())) target = File(dir, "$stem (${n++})$ext")
+        if (target.exists()) temp.delete() else temp.renameTo(target)
+        return target.path
+    }
+
     private fun import(uri: Uri, result: MethodChannel.Result) {
         thread {
             try {
-                val raw = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
-                var name = (raw ?: "문서.pdf").substringAfterLast('/').replace(Regex("[\\\\:*?\"<>|\\p{Cc}]"), "_").takeLast(120)
-                if (!name.lowercase().endsWith(".pdf")) name += ".pdf"
-                val dir = File(filesDir, "docs").apply { mkdirs() }
-                val temp = File.createTempFile("recv", ".part", dir)
-                contentResolver.openInputStream(uri)!!.use { input -> temp.outputStream().use { input.copyTo(it) } }
-                val stem = name.dropLast(4)
-                var target = File(dir, name)
-                var n = 2
-                while (target.exists() && !target.readBytes().contentEquals(temp.readBytes())) target = File(dir, "$stem (${n++}).pdf")
-                if (target.exists()) temp.delete() else temp.renameTo(target)
-                runOnUiThread { result.success(target.path) }
+                val path = copyIn(uri)
+                runOnUiThread { result.success(path) }
             } catch (e: Exception) {
-                android.util.Log.w("modupdf", "import failed: ${e.javaClass.name}: ${e.message}")
+                android.util.Log.w("modupdf", "import failed: ${e.javaClass.name}")
                 runOnUiThread { result.error("import", "파일을 읽지 못했습니다", null) }
             }
         }
