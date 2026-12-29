@@ -1,0 +1,14 @@
+[Unit]
+Description=ModuPDF 정밀 OCR 서비스
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/modupdf-ocr/app
+ExecStart=%h/.local/share/modupdf-ocr/venv/bin/python server.py
+Restart=on-failure
+MemoryMax=9G
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target
