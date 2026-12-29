@@ -10,7 +10,7 @@ PC판 엔진(`crates/engine`)을 flutter_rust_bridge 로 함께 쓰는 휴대폰
 - 쪽 순서·회전·삭제·고른 쪽 저장, 합치기(PDF·사진), 카메라 스캔(Google Play 서비스), 압축
 - OCR: 휴대폰에서(PP-OCRv5). 문서가 휴대폰 밖으로 나가지 않음
 - 서버 정밀 OCR(PaddleOCR-VL, `server/ocr/`)은 배포판에서 꺼져 있음. `--dart-define=SERVER_OCR=true` 로 빌드하면 초대 코드 방식으로 켜짐
-- 새 버전 확인(GitHub 릴리스 태그 `mobile-vX.Y.Z`)
+- 새 버전 확인(릴리스 `android-update` 의 `version.txt`)
 
 ## 빌드
 
@@ -21,6 +21,11 @@ PC판 엔진(`crates/engine`)을 flutter_rust_bridge 로 함께 쓰는 휴대폰
 서명 정보는 `~/.config/modupdf-mobile/signing.properties`(저장소 밖). 없으면 debug 키.
 `rust/src/api` 를 고치면 `flutter_rust_bridge_codegen generate` 를 다시 돌린다.
 
-## 릴리스 주의
+## 릴리스
 
-PC판 업데이트가 `releases/latest` 를 읽으므로 휴대폰판 릴리스는 **latest 로 표시하지 않는다**(`gh release create mobile-v1.0.0 ... --latest=false`).
+`pubspec.yaml` 의 버전을 올리고 push 한 뒤:
+
+    tools/release.sh 릴리스노트.md
+
+APK 빌드, `mobile-vX.Y.Z` 릴리스, `android-update` 의 `version.txt` 갱신까지 한다.
+PC판 업데이트가 `releases/latest` 를 읽으므로 휴대폰판 릴리스는 **latest 로 표시하지 않는다**.

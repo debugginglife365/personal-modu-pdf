@@ -4,8 +4,9 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/store.dart';
 
-/// PC판과 같은 저장소를 쓰므로 휴대폰판 릴리스는 태그가 `mobile-v` 로 시작하고 latest 로 표시하지 않는다.
-const _releases = 'https://api.github.com/repos/debugginglife365/personal-modu-pdf/releases?per_page=30';
+/// GitHub API 는 로그인 없이 IP당 시간당 60회라 쓰지 않는다(같은 와이파이를 쓰면 금방 막힌다).
+/// 릴리스 `android-update` 의 version.txt 를 내려받는다. tools/release.sh 가 올린다.
+const _downloads = 'https://github.com/debugginglife365/personal-modu-pdf/releases/download';
 
 bool newer(String a, String b) {
   final x = a.split('.').map(int.parse).toList(), y = b.split('.').map(int.parse).toList();
@@ -32,23 +33,11 @@ Future<void> checkUpdate(BuildContext context, {bool quiet = false}) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
   try {
     final current = (await native.invokeMethod<String>('version'))!;
-    final response = await _get(client, _releases);
+    final response = await _get(client, '$_downloads/android-update/version.txt');
     if (response.statusCode != 200) return say('새 버전을 확인하지 못했습니다');
-    String? version, url;
-    for (final r in jsonDecode(await response.transform(utf8.decoder).join()) as List) {
-      final tag = r['tag_name'] as String;
-      if (!tag.startsWith('mobile-v') || r['draft'] == true) continue;
-      final v = tag.substring(8);
-      if (newer(v, version ?? current)) {
-        for (final a in r['assets'] as List) {
-          if ((a['name'] as String).endsWith('.apk')) {
-            version = v;
-            url = a['browser_download_url'] as String;
-          }
-        }
-      }
-    }
-    if (version == null) return say('최신 버전입니다 ($current)');
+    final version = (await response.transform(utf8.decoder).join()).trim();
+    if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(version)) return say('새 버전을 확인하지 못했습니다');
+    if (!newer(version, current)) return say('최신 버전입니다 ($current)');
     if (!context.mounted) return;
     final yes = await showDialog<bool>(
       context: context,
@@ -64,7 +53,7 @@ Future<void> checkUpdate(BuildContext context, {bool quiet = false}) async {
     if (yes != true) return;
     messenger.showSnackBar(const SnackBar(content: Text('내려받는 중')));
     final file = File('${await native.invokeMethod<String>('updatesDir')}/modupdf-$version.apk');
-    final download = await _get(client, url!);
+    final download = await _get(client, '$_downloads/mobile-v$version/modupdf-mobile-$version.apk');
     if (download.statusCode != 200) return messenger.showSnackBar(const SnackBar(content: Text('내려받지 못했습니다'))).close();
     await download.pipe(file.openWrite());
     await native.invokeMethod('install', file.path);
