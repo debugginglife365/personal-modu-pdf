@@ -45,14 +45,18 @@ class MoreTools extends StatelessWidget {
       if (context.mounted) _say(context, e);
       return;
     }
-    if (!context.mounted) return closePdf(doc: doc.id);
-    final saved = await saveScreen(
-      context,
-      store: target.store,
-      suggestedName: '${target.stem}_$suffix',
-      write: (path) => write(doc, path),
-    );
-    await closePdf(doc: doc.id);
+    final String? saved;
+    try {
+      if (!context.mounted) return;
+      saved = await saveScreen(
+        context,
+        store: target.store,
+        suggestedName: '${target.stem}_$suffix',
+        write: (path) => write(doc, path),
+      );
+    } finally {
+      await closePdf(doc: doc.id);
+    }
     if (context.mounted) _done(context, saved);
   }
 

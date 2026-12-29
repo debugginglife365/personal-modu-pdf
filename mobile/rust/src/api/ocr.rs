@@ -45,18 +45,30 @@ pub fn write_ocr_into(doc: u32, path: String, password: Option<String>) -> Resul
     let mut opts: SaveOptions = serde_json::from_value(serde_json::json!({})).map_err(|e| e.to_string())?;
     opts.password = password.map(|p| Passwords { user: p.clone(), owner: p });
     let temp = format!("{path}.ocr.part");
-    session()
-        .save_document(doc, Path::new(&temp), &opts, None, &|_, _| {})
-        .map_err(|e| e.message)?;
-    let pages = session().doc(doc).map_err(|e| e.message)?.pages.iter().filter(|p| !p.deleted).count();
-    let mut check = modupdf_engine::Session::new();
-    let opened = check.open_bytes("check", std::fs::read(&temp).map_err(|e| e.to_string())?, opts.password.as_ref().map(|p| p.user.as_str()));
-    if opened.map(|d| d.pages.len()).ok() != Some(pages) {
+    let result = replace_checked(doc, &temp, &path, &opts);
+    if result.is_err() {
         let _ = std::fs::remove_file(&temp);
+    }
+    result
+}
+
+/// 임시 파일에 저장하고, 제대로 열리는 것을 확인한 뒤 바꾼다. 바꾸기 전 파일은 옆에 남긴다
+fn replace_checked(doc: u32, temp: &str, path: &str, opts: &SaveOptions) -> Result<(), String> {
+    let pages = {
+        let s = session();
+        s.save_document(doc, Path::new(temp), opts, None, &|_, _| {}).map_err(|e| e.message)?;
+        s.doc(doc).map_err(|e| e.message)?.pages.iter().filter(|p| !p.deleted).count()
+    };
+    let mut check = modupdf_engine::Session::new();
+    let bytes = std::fs::read(temp).map_err(|e| e.to_string())?;
+    let opened = check.open_bytes("check", bytes, opts.password.as_ref().map(|p| p.user.as_str()));
+    if opened.map(|d| d.pages.len()).ok() != Some(pages) {
         return Err("적용한 결과를 확인하지 못해 원래 문서를 그대로 두었습니다".into());
     }
-    std::fs::rename(&temp, &path).map_err(|e| {
-        let _ = std::fs::remove_file(&temp);
-        e.to_string()
-    })
+    // 처음 적용할 때의 원본만 남긴다
+    let backup = format!("{path}.orig");
+    if !Path::new(&backup).exists() {
+        std::fs::copy(path, &backup).map_err(|e| e.to_string())?;
+    }
+    std::fs::rename(temp, path).map_err(|e| e.to_string())
 }

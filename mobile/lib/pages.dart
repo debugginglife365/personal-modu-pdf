@@ -106,6 +106,10 @@ class _PagesScreenState extends State<_PagesScreen> {
     final p = pages[i];
     final on = selected.contains(p.id);
     // 돌리면 가로세로가 바뀌므로 열쇠에 넣는다
+    // 최근에 본 90쪽까지만 들고 있는다
+    while (thumbs.length > 90) {
+      thumbs.remove(thumbs.keys.first);
+    }
     final image = thumbs.putIfAbsent(
       '${p.id} ${p.width}x${p.height}',
       () => renderPage(doc: doc!, pageId: p.id, width: 300),

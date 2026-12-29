@@ -61,6 +61,8 @@ class Store extends ChangeNotifier {
     recent.remove(r);
     final file = File(r.path);
     if (file.existsSync()) file.deleteSync();
+    final original = File('${r.path}.orig');
+    if (original.existsSync()) original.deleteSync();
     _save();
   }
 
