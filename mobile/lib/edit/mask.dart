@@ -223,6 +223,8 @@ class _MaskEditorState extends State<_MaskEditor> {
         content: TextField(
           controller: c,
           obscureText: true,
+          autofocus: true,
+          onSubmitted: (v) => Navigator.pop(context, v),
           decoration: const InputDecoration(labelText: '열기 암호'),
         ),
         actions: [
@@ -231,7 +233,6 @@ class _MaskEditorState extends State<_MaskEditor> {
         ],
       ),
     );
-    c.dispose();
     return p?.isEmpty == true ? null : p;
   }
 
