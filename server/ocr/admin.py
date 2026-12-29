@@ -29,6 +29,7 @@ def main() -> None:
     elif args.command == "invite":
         code, expires = store.make_code(args.name.strip()[:200])
         print(f"모두의 PDF 초대 코드: {code}")
+        print("앱 설치: https://modu.life-debugging.com 에서 모두의 PDF → Android 다운로드")
         print("앱 오른쪽 위 ⋯ → 서버 정밀 OCR 에 넣어 주세요. 72시간 안에 한 번만 쓸 수 있습니다.")
         print(f"만료: {time.strftime('%m-%d %H:%M', time.localtime(expires))}", file=sys.stderr)
     elif args.command == "devices":
