@@ -8,7 +8,8 @@ PC판 엔진(`crates/engine`)을 flutter_rust_bridge 로 함께 쓰는 휴대폰
 - 서명(그리기·사진)·도장·글자·체크
 - 개인정보 자동 찾기·단어·손으로 가리기 후 안전 저장, 암호 설정·해제, 숨은 정보 제거
 - 쪽 순서·회전·삭제·고른 쪽 저장, 합치기(PDF·사진), 카메라 스캔(Google Play 서비스), 압축
-- OCR: 휴대폰에서(PP-OCRv5) 또는 초대 코드를 받은 사람만 집 서버에서(PaddleOCR-VL, `server/ocr/`)
+- OCR: 휴대폰에서(PP-OCRv5). 문서가 휴대폰 밖으로 나가지 않음
+- 서버 정밀 OCR(PaddleOCR-VL, `server/ocr/`)은 배포판에서 꺼져 있음. `--dart-define=SERVER_OCR=true` 로 빌드하면 초대 코드 방식으로 켜짐
 - 새 버전 확인(GitHub 릴리스 태그 `mobile-vX.Y.Z`)
 
 ## 빌드

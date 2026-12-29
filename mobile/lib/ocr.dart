@@ -48,7 +48,7 @@ class _OcrScreenState extends State<OcrScreen> {
     try {
       opened = await widget.target.open();
       final blank = await pagesWithoutText(doc: opened.id);
-      final s = await Server.load(widget.target.store);
+      final s = serverEnabled ? await Server.load(widget.target.store) : null;
       if (!mounted) {
         await closePdf(doc: opened.id);
         return;

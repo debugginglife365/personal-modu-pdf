@@ -13,6 +13,9 @@ class ServerError implements Exception {
   String toString() => message;
 }
 
+/// 서버 정밀 OCR 은 공개판에서 끈다. 다시 켜려면 --dart-define=SERVER_OCR=true
+const serverEnabled = bool.fromEnvironment('SERVER_OCR');
+
 /// 집 GPU 서버. 초대 코드로 받은 기기 열쇠는 Keystore 로 암호화해 둔다.
 class Server {
   Server._(this._file, this._key, this.role);

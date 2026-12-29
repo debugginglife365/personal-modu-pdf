@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/apple_theme.dart';
 import 'package:modupdf_mobile/invite.dart';
+import 'package:modupdf_mobile/server.dart';
 import 'package:modupdf_mobile/merge.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart';
 import 'package:modupdf_mobile/store.dart';
@@ -141,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ])
                 CheckedPopupMenuItem(value: mode, checked: store.theme == mode, child: Text(label)),
               const PopupMenuDivider(),
-              const PopupMenuItem(value: 'server', child: Text('서버 정밀 OCR')),
+              if (serverEnabled) const PopupMenuItem(value: 'server', child: Text('서버 정밀 OCR')),
               const PopupMenuItem(value: 'update', child: Text('새 버전 확인')),
             ],
           ),
