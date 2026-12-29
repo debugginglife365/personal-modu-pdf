@@ -89,7 +89,11 @@ pub fn default_store() -> Arc<dyn SecretStore> {
     {
         Arc::new(Dpapi)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        Arc::new(crate::macos::Keychain)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Arc::new(Unavailable)
     }
@@ -100,6 +104,9 @@ pub fn default_dir() -> Option<PathBuf> {
     if cfg!(windows) {
         std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("ModuPDF").join("vault"))
     } else {
+        if cfg!(target_os = "macos") {
+            return std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/ModuPDF/vault"));
+        }
         let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
         Some(base.join("ModuPDF").join("vault"))
     }

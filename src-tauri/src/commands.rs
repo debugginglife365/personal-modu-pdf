@@ -117,6 +117,7 @@ pub fn uptime_ms() -> u64 {
 
 #[tauri::command(async)]
 pub fn take_launch_paths(state: S<'_>) -> Result<Vec<String>> {
+    state.ui_ready.store(true, std::sync::atomic::Ordering::SeqCst);
     Ok(std::mem::take(&mut *lock(&state.launch_paths)?))
 }
 

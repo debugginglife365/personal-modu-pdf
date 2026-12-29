@@ -34,6 +34,8 @@ pub mod types;
 pub mod vault;
 #[cfg(windows)]
 pub mod winocr;
+#[cfg(target_os = "macos")]
+pub mod macos;
 
 pub use error::{Error, Result};
 pub use session::Session;

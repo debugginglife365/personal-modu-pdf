@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "targets": ["app"],
+    "createUpdaterArtifacts": false,
+    "resources": {
+      "../resources/pdfium/": "pdfium/",
+      "../resources/licenses/": "licenses/",
+      "../resources/fonts/": "fonts/"
+    },
+    "macOS": { "minimumSystemVersion": "13.0", "signingIdentity": "-" }
+  }
+}

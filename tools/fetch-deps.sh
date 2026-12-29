@@ -10,11 +10,16 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 case "$OS" in
   linux) asset="pdfium-linux-x64.tgz" ;;
   win)   asset="pdfium-win-x64.tgz" ;;
+  mac)   asset="pdfium-mac-arm64.tgz" ;;
   *) echo "usage: $0 [linux|win]" >&2; exit 2 ;;
 esac
 curl -fsSL "https://github.com/bblanchon/pdfium-binaries/releases/download/${PDFIUM_TAG}/${asset}" -o "$tmp/pdfium.tgz"
 tar -xzf "$tmp/pdfium.tgz" -C "$tmp"
-if [ "$OS" = win ]; then cp "$tmp/bin/pdfium.dll" resources/pdfium/; else cp "$tmp/lib/libpdfium.so" resources/pdfium/; fi
+case "$OS" in
+  win) cp "$tmp/bin/pdfium.dll" resources/pdfium/ ;;
+  mac) cp "$tmp/lib/libpdfium.dylib" resources/pdfium/ ;;
+  *) cp "$tmp/lib/libpdfium.so" resources/pdfium/ ;;
+esac
 cp -r "$tmp/licenses/." resources/licenses/ 2>/dev/null || true
 if [ "$OS" = win ]; then
   QPDF_VER="${QPDF_VER:-12.3.2}"
@@ -40,5 +45,13 @@ if [ "$OS" = win ]; then
   mkdir -p resources/licenses
   unzip -p "$tmp/pypdf.whl" "pypdf-${PYPDF_VER}.dist-info/licenses/LICENSE" > resources/licenses/pypdf-LICENSE 2>/dev/null \
     || unzip -p "$tmp/pypdf.whl" "pypdf-${PYPDF_VER}.dist-info/LICENSE" > resources/licenses/pypdf-LICENSE 2>/dev/null || true
+fi
+if [ "$OS" = mac ]; then
+  # Mac에는 PDF에 넣기 좋은 한글 TrueType이 없어 나눔고딕(SIL OFL)을 함께 넣는다
+  mkdir -p resources/fonts
+  base="https://raw.githubusercontent.com/google/fonts/main/ofl/nanumgothic"
+  curl -fsSL "$base/NanumGothic-Regular.ttf" -o resources/fonts/NanumGothic.ttf
+  curl -fsSL "$base/NanumGothic-Bold.ttf" -o resources/fonts/NanumGothicBold.ttf
+  curl -fsSL "$base/OFL.txt" -o resources/licenses/NanumGothic-OFL.txt
 fi
 echo "ok: resources/ 준비됨 ($OS)"

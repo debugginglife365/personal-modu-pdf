@@ -278,7 +278,9 @@ pub fn engine_status(codex: &CodexCli) -> Vec<EngineStatus> {
             Err(e) => v.push(EngineStatus { engine: "windows".into(), available: false, external: false, reason: Some(e.message) }),
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    v.push(EngineStatus { engine: "windows".into(), available: true, external: false, reason: None });
+    #[cfg(not(any(windows, target_os = "macos")))]
     v.push(EngineStatus { engine: "windows".into(), available: false, external: false, reason: Some("Windows에서만 쓸 수 있습니다".into()) });
     v.push(EngineStatus { engine: "local_http".into(), available: true, external: false, reason: Some("주소가 이 PC(localhost)가 아니면 외부 전송으로 취급합니다".into()) });
     v.push(EngineStatus { engine: "claude".into(), available: true, external: true, reason: Some("API 키가 필요합니다. 문서 이미지가 Anthropic으로 전송됩니다".into()) });
@@ -468,7 +470,9 @@ pub fn ocr_execute(job: OcrJob, progress: &dyn Fn(usize, usize)) -> Result<OcrRe
     let engine: Box<dyn OcrEngine> = match &job.config {
         #[cfg(windows)]
         OcrEngineConfig::Windows { lang } => Box::new(crate::winocr::WindowsOcr::new(lang.clone().unwrap_or_else(|| "ko".into()))?),
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        OcrEngineConfig::Windows { lang } => Box::new(crate::macos::VisionOcr::new(lang.clone().unwrap_or_else(|| "ko".into()))),
+        #[cfg(not(any(windows, target_os = "macos")))]
         OcrEngineConfig::Windows { .. } => return Err(Error::new("OCR_UNAVAILABLE", "Windows 내장 OCR은 Windows에서만 쓸 수 있습니다")),
         OcrEngineConfig::LocalHttp { base_url, model } => Box::new(LocalHttp { base_url: base_url.clone(), model: model.clone() }),
         OcrEngineConfig::Claude { model } => Box::new(ClaudeApi { base: job.claude_base.clone(), api_key: job.api_key.clone().unwrap_or_default(), model: model.clone().unwrap_or_else(|| DEFAULT_CLAUDE_MODEL.into()) }),

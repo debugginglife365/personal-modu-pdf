@@ -25,6 +25,7 @@ const TOOLS = {
   '문서 관리': [['문서 정보 보기·편집', '제목·작성자·키워드, 제목으로 파일 이름', 'info'], ['인쇄·복사 제한', '권한 암호로 잠그기', 'perms'], ['주석 모두 지우기', '메모·형광펜·링크', 'annots']],
   '비교·일괄': [['두 문서 비교', '바뀐 쪽과 글자 찾기', 'compare'], ['여러 파일 일괄 처리', '워터마크·압축 등을 한 번에', 'batch']],
 };
+if (navigator.platform.startsWith('Mac')) { const g = TOOLS['변환·최적화']; for (let i = g.length - 1; i >= 0; i--) if (['docx', 'pptx', 'office'].includes(g[i][2])) g.splice(i, 1); }
 export const toolsHTML = () => `<div class="tools"><div class="top"><input type="text" id="tq" placeholder="도구 검색 (예: 합치기, 암호, 워터마크)" aria-label="도구 검색" value="${esc(S.tf.q)}"></div><div class="chips">${['전체', ...Object.keys(TOOLS)].map(c => `<button class="${S.tf.cat === c ? 'on' : ''}" data-act="toolCat" data-arg="${c}">${c}</button>`).join('')}</div><div id="tl"></div></div>`;
 export function paintTools() {
   const q = S.tf.q.trim().toLowerCase().replace(/\s/g, ''); let h = '';

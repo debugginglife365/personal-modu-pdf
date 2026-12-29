@@ -57,7 +57,7 @@ pub fn lite_edition() -> bool {
 }
 
 pub fn available() -> bool {
-    find().is_some()
+    cfg!(target_os = "macos") || find().is_some()
 }
 
 /// 스크립트를 실행하고 마지막 JSON 줄을 돌려준다.
@@ -128,6 +128,11 @@ pub fn version() -> std::result::Result<String, String> {
 
 /// PDF 바이트를 pypdf로 읽어 새로 쓴 바이트를 돌려준다. 실패하면 사람이 읽을 이유를 돌려준다.
 pub fn rewrite(bytes: &[u8], password: Option<&str>) -> std::result::Result<Vec<u8>, String> {
+    // Mac은 Python 대신 시스템의 PDFKit으로 다시 쓴다
+    #[cfg(target_os = "macos")]
+    return crate::macos::pdfkit_rewrite(bytes, password);
+    #[allow(unreachable_code)]
+    {
     let tin = TempFile::new("pyin");
     let tout = TempFile::new("pyout");
     tin.write(bytes).map_err(|e: Error| format!("임시 파일을 쓰지 못함: {}", e.message))?;
@@ -136,5 +141,6 @@ pub fn rewrite(bytes: &[u8], password: Option<&str>) -> std::result::Result<Vec<
         return Err(fail_text(&v));
     }
     tout.read().map_err(|e| format!("결과 파일을 읽지 못함: {}", e.message))
+    }
 }
 

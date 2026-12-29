@@ -66,6 +66,8 @@ pub struct AppState {
     pub settings_path: Option<PathBuf>,
     pub settings: Mutex<Settings>,
     pub launch_paths: Mutex<Vec<String>>,
+    /// 화면이 시작 파일을 가져갔는가
+    pub ui_ready: std::sync::atomic::AtomicBool,
     /// 실행 인자로 받은 파일을 화면이 뜨는 동안 미리 여는 작업
     pub preopen: Mutex<Option<Preopen>>,
     pub pending_update: Mutex<Option<tauri_plugin_updater::Update>>,
@@ -84,6 +86,7 @@ impl AppState {
             settings_path: sp,
             settings: Mutex::new(st),
             launch_paths: Mutex::new(vec![]),
+            ui_ready: Default::default(),
             preopen: Mutex::new(None),
             pending_update: Mutex::new(None),
             pending_bytes: Mutex::new(None),

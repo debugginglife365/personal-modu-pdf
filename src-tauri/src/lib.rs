@@ -20,10 +20,17 @@ pub fn run() {
         .setup(|app| {
             // 동봉한 pdfium·qpdf 위치(설치 폴더의 resources)
             if let Ok(res) = app.path().resource_dir() {
+                #[cfg(target_os = "macos")]
+                std::env::set_var("MODUPDF_FONT_DIR", res.join("fonts"));
                 modupdf_engine::rt::set_search_dirs(vec![res.join("pdfium"), res.join("resources").join("pdfium")]);
                 modupdf_engine::qpdf::set_search_dirs(vec![res.join("qpdf").join("bin"), res.join("qpdf"), res.join("resources").join("qpdf").join("bin")]);
                 modupdf_engine::pyfix::set_search_dirs(vec![res.join("python"), res.join("resources").join("python")]);
                 modupdf_engine::compat::set_search_dirs(vec![res.join("python"), res.join("resources").join("python")]);
+            }
+            // Mac의 qpdf는 Homebrew 것을 쓴다(GUI 앱의 PATH에는 없다)
+            #[cfg(target_os = "macos")]
+            if std::env::var_os("MODUPDF_QPDF").is_none() {
+                std::env::set_var("MODUPDF_QPDF", "/opt/homebrew/bin/qpdf");
             }
             // 실행 인자·PDF 연결로 들어온 파일(사용자가 고른 것으로 본다)
             let st = app.state::<AppState>();
@@ -221,6 +228,26 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("앱을 시작하지 못했습니다");
     app.run(|handle, event| {
+        // Finder에서 더블클릭하거나 Dock에 끌어놓은 PDF
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { urls } = &event {
+            let st = handle.state::<AppState>();
+            let mut shown = vec![];
+            for p in urls.iter().filter_map(|u| u.to_file_path().ok()) {
+                if p.is_file() {
+                    if let Ok(mut allow) = st.allow.lock() {
+                        allow.allow_file(&p);
+                    }
+                    shown.push(p.display().to_string());
+                }
+            }
+            // 화면이 아직이면 take_launch_paths로, 떠 있으면 이벤트로 연다
+            if st.ui_ready.load(std::sync::atomic::Ordering::SeqCst) {
+                let _ = handle.emit("files-dropped", serde_json::json!({"paths": shown, "x": 0, "y": 0}));
+            } else if let Ok(mut l) = st.launch_paths.lock() {
+                l.extend(shown);
+            }
+        }
         if let RunEvent::Exit = event {
             handle.state::<AppState>().wipe_secrets();
         }

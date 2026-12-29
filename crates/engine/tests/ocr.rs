@@ -262,7 +262,7 @@ fn ocr_text_is_not_added_on_masked_pages() {
     assert!(!hits.iter().any(|h| h.page_id == re.pages[1].id), "가린 쪽에는 글자가 없어야 함");
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 #[test]
 fn windows_engine_unavailable_on_linux() {
     let mut s = Session::new();
