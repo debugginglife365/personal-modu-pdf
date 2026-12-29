@@ -4,7 +4,8 @@ use modupdf_engine::types::SaveOptions;
 use std::path::Path;
 
 /// 앱 시작 때 한 번. qpdf 실행 파일은 앱의 네이티브 라이브러리 폴더에 있다.
-pub fn init_engine(lib_dir: String) {
+pub fn init_engine(lib_dir: String, font_dir: String) {
+    std::env::set_var("MODUPDF_FONT_DIR", font_dir);
     std::env::set_var("MODUPDF_QPDF", format!("{lib_dir}/libqpdf_exec.so"));
 }
 

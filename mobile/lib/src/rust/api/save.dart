@@ -8,8 +8,11 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// 앱 시작 때 한 번. qpdf 실행 파일은 앱의 네이티브 라이브러리 폴더에 있다.
-Future<void> initEngine({required String libDir}) =>
-    RustLib.instance.api.crateApiSaveInitEngine(libDir: libDir);
+Future<void> initEngine({required String libDir, required String fontDir}) =>
+    RustLib.instance.api.crateApiSaveInitEngine(
+      libDir: libDir,
+      fontDir: fontDir,
+    );
 
 /// 엔진 기본 설정으로 저장(오버레이·가리기 반영, 가린 쪽은 안전하게 다시 만든다).
 Future<void> savePdf({required int doc, required String path}) =>
