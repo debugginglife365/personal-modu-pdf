@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:modupdf_mobile/ocr_icon.dart';
 import 'package:modupdf_mobile/edit/mask.dart';
 import 'package:modupdf_mobile/merge.dart';
 import 'package:modupdf_mobile/more.dart';
@@ -69,8 +70,8 @@ class _ToolsScreen extends StatelessWidget {
       if (path != null && context.mounted) Navigator.pop(context, path);
     }
 
-    Widget tool(IconData icon, String title, String about, Future<void> Function() run) => Card(
-      child: ListTile(leading: Icon(icon), title: Text(title), subtitle: Text(about), onTap: run),
+    Widget tool(Widget icon, String title, String about, Future<void> Function() run) => Card(
+      child: ListTile(leading: icon, title: Text(title), subtitle: Text(about), onTap: run),
     );
 
     return Scaffold(
@@ -79,17 +80,17 @@ class _ToolsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            tool(Icons.merge, '합치기', '다른 PDF나 사진을 뒤에 붙입니다.', () async {
+            tool(const Icon(Icons.merge), '합치기', '다른 PDF나 사진을 뒤에 붙입니다.', () async {
               done(await mergeScreen(context, target.store, first: target.path));
             }),
-            tool(Icons.document_scanner_outlined, '카메라 스캔', '테두리를 잡아 PDF로 만듭니다.', () async {
+            tool(const Icon(Icons.document_scanner_outlined), '카메라 스캔', '테두리를 잡아 PDF로 만듭니다.', () async {
               done(await scanDocument(context));
             }),
-            tool(Icons.compress, '압축', '용량을 줄여 새 파일로 저장합니다.', () => compress(context)),
-            tool(Icons.lock_outline, '암호·숨은 정보', '암호를 걸거나 풀고, 작성자와 메모를 지웁니다.', () async {
+            tool(const Icon(Icons.compress), '압축', '용량을 줄여 새 파일로 저장합니다.', () => compress(context)),
+            tool(const Icon(Icons.lock_outline), '암호·숨은 정보', '암호를 걸거나 풀고, 작성자와 메모를 지웁니다.', () async {
               done(await openMask(context, target));
             }),
-            tool(Icons.text_fields, '글자 인식(OCR)', '스캔 문서를 검색할 수 있게 만듭니다.', () async {
+            tool(const OcrIcon(), '글자 인식(OCR)', '스캔 문서를 검색할 수 있게 만듭니다.', () async {
               done(await openOcr(context, target));
             }),
             MoreTools(target),

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:modupdf_mobile/ocr_icon.dart';
 import 'package:modupdf_mobile/apple_theme.dart';
 import 'package:modupdf_mobile/edit/mask.dart';
 import 'package:modupdf_mobile/edit/sign.dart';
@@ -274,8 +275,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
                     label: '마스킹',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.text_fields, color: c.text),
-                    selectedIcon: Icon(Icons.text_fields, color: c.text),
+                    icon: OcrIcon(color: c.text),
+                    selectedIcon: OcrIcon(color: c.text),
                     label: 'OCR',
                   ),
                   NavigationDestination(
@@ -315,7 +316,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
               Material(
                 color: c.card,
                 child: ListTile(
-                  leading: const Icon(Icons.text_fields),
+                  leading: const OcrIcon(),
                   title: Text('글자가 없는 쪽이 $blank쪽 있습니다'),
                   subtitle: const Text('누르면 글자를 읽어 검색되게 합니다.'),
                   onTap: () => edit(openOcr),
