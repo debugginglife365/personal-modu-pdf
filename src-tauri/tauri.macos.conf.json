@@ -1,7 +1,14 @@
 {
   "bundle": {
-    "targets": ["app"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png"],
+    "targets": [
+      "app"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
     "createUpdaterArtifacts": false,
     "resources": {
       "../resources/pdfium/": "pdfium/",
@@ -9,6 +16,12 @@
       "../resources/fonts/": "fonts/",
       "../resources/qpdf/": "qpdf/"
     },
-    "macOS": { "minimumSystemVersion": "13.0", "signingIdentity": "-" }
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "signingIdentity": "-",
+      "files": {
+        "Resources/icon.icns": "icons/icon.icns"
+      }
+    }
   }
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- 한글 이름의 icns는 macOS가 읽지 못해 영문 이름을 쓴다 -->
+  <key>CFBundleIconFile</key>
+  <string>icon.icns</string>
+</dict>
+</plist>
