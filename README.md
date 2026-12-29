@@ -8,6 +8,7 @@ Windows용 PDF 도구. **모든 처리는 내 PC 안에서만** 합니다. 무�
 |---|---|
 | Windows | [최신 릴리스](https://github.com/debugginglife365/personal-modu-pdf/releases/latest) 의 `ModuPDF-…setup-<버전>.exe` |
 | Android 10 이상 | [릴리스 목록](https://github.com/debugginglife365/personal-modu-pdf/releases) 에서 `[Android]` 로 시작하는 항목의 `.apk` (코드는 [mobile 브랜치](https://github.com/debugginglife365/personal-modu-pdf/tree/mobile)) |
+| Mac (Apple Silicon) | [릴리스 목록](https://github.com/debugginglife365/personal-modu-pdf/releases?q=Mac&expanded=true) 에서 `[Mac]` 으로 시작하는 항목의 `.zip` (코드는 [mac 브랜치](https://github.com/debugginglife365/personal-modu-pdf/tree/mac)). Word·PowerPoint 변환은 없음 |
 
 보기, 합치기, 나누기(범위·크기·목차별), 용지·배율 바꾸기, 구역 나누기, 두 문서 비교, 일괄 처리, 문서 정보·권한 편집, 이미지 꺼내기, 회전/삭제/순서 바꾸기, 자르기, 여러 쪽 모아찍기, 빈 쪽 찾기, **마스킹(개인정보 가리기)**, 서명·도장·글자·체크·형광펜, 이미지 변환, PDF → Word·PowerPoint, Word·PowerPoint → PDF(설치된 MS Office 사용), 표 → Excel, 기울어진 스캔 바로잡기, 텍스트 추출, 암호 설정/해제, 숨은 정보 제거, 워터마크, 쪽 번호, 압축, 스캔 보정, 검색, 목차, 인쇄, OCR, 버튼 한 번 업데이트.
 
