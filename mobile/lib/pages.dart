@@ -171,7 +171,10 @@ class _PagesScreenState extends State<_PagesScreen> {
     final any = selected.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
-        title: Text(any ? '${selected.length}쪽 선택' : '쪽 정리'),
+        title: Text(
+          any ? '${selected.length}쪽 선택' : '쪽 정리',
+          style: TextStyle(fontFamily: appleFont, fontSize: 18, fontWeight: FontWeight.w700, color: c.text),
+        ),
         actions: [
           IconButton(
             tooltip: '되돌리기',
