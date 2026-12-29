@@ -2,8 +2,9 @@
 use super::doc::session;
 use modupdf_engine::{
     ocr::{OcrPageResult, OcrResult},
-    types::{Rect, Word},
+    types::{Passwords, Rect, SaveOptions, Word},
 };
+use std::path::Path;
 
 pub struct OcrLine {
     pub text: String,
@@ -36,4 +37,19 @@ pub fn apply_ocr(doc: u32, pages: Vec<OcrPage>) -> Result<u32, String> {
     let applied = s.ocr_apply(&result_id, doc).map_err(|e| e.message);
     s.ocr_results.remove(&result_id);
     applied.map(|a| a.applied as u32)
+}
+
+/// 인식한 글자 층을 [path] 의 앱 안 복사본에 그대로 넣는다. 암호 문서는 같은 암호를 유지한다.
+/// 받은 곳(카톡·메일·파일 앱)의 원본은 건드리지 않는다.
+pub fn write_ocr_into(doc: u32, path: String, password: Option<String>) -> Result<(), String> {
+    let mut opts: SaveOptions = serde_json::from_value(serde_json::json!({})).map_err(|e| e.to_string())?;
+    opts.password = password.map(|p| Passwords { user: p.clone(), owner: p });
+    let temp = format!("{path}.ocr.part");
+    session()
+        .save_document(doc, Path::new(&temp), &opts, None, &|_, _| {})
+        .map_err(|e| e.message)?;
+    std::fs::rename(&temp, &path).map_err(|e| {
+        let _ = std::fs::remove_file(&temp);
+        e.to_string()
+    })
 }

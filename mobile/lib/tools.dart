@@ -9,6 +9,10 @@ import 'package:modupdf_mobile/src/rust/api/tools.dart';
 import 'package:modupdf_mobile/store.dart';
 import 'package:modupdf_mobile/target.dart';
 
+/// 글자 인식. 적용했거나 새로 저장한 파일 경로.
+Future<String?> openOcr(BuildContext context, Target target) =>
+    Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => OcrScreen(target)));
+
 /// 도구(시안 7). 새로 저장한 파일 경로를 돌려준다.
 Future<String?> openTools(BuildContext context, Target target) =>
     Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => _ToolsScreen(target)));
@@ -85,7 +89,7 @@ class _ToolsScreen extends StatelessWidget {
               done(await openMask(context, target));
             }),
             tool(Icons.text_fields, '글자 인식(OCR)', '스캔 문서를 검색할 수 있게 만듭니다.', () async {
-              done(await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => OcrScreen(target))));
+              done(await openOcr(context, target));
             }),
           ],
         ),

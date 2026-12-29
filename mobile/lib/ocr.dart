@@ -22,8 +22,18 @@ class _OcrScreenState extends State<OcrScreen> {
   PdfInfo? doc;
   Server? server;
   List<BigInt> todo = [];
+
+  /// 보고 있던 쪽에 글자가 없으면 그 쪽만 고를 수 있다
+  BigInt? get current {
+    final d = doc;
+    if (d == null || widget.target.page >= d.pages.length) return null;
+    final id = d.pages[widget.target.page].id;
+    return todo.contains(id) ? id : null;
+  }
+
+  List<BigInt> get chosen => onlyThisPage && current != null ? [current!] : todo;
   final texts = <String>[];
-  bool precise = false, running = false, done = false;
+  bool precise = false, running = false, done = false, onlyThisPage = false;
   int count = 0;
   String? error;
 
@@ -67,7 +77,7 @@ class _OcrScreenState extends State<OcrScreen> {
     });
     try {
       final pages = <OcrPage>[];
-      for (final id in todo) {
+      for (final id in chosen) {
         final jpeg = await renderPage(doc: doc!.id, pageId: id, width: 2000);
         final lines = precise
             ? await server!.ocr(jpeg)
@@ -100,6 +110,22 @@ class _OcrScreenState extends State<OcrScreen> {
     if (mounted) setState(() => running = false);
   }
 
+  /// PC판의 "이 문서에 적용": 보던 문서에서 바로 검색·복사가 되게 한다
+  Future<void> applyHere() async {
+    setState(() => running = true);
+    try {
+      await writeOcrInto(doc: doc!.id, path: widget.target.path, password: widget.target.password);
+      if (mounted) Navigator.pop(context, widget.target.path);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          running = false;
+          error = '적용하지 못했습니다. $e';
+        });
+      }
+    }
+  }
+
   Future<void> save() async {
     final path = await saveScreen(
       context,
@@ -128,6 +154,18 @@ class _OcrScreenState extends State<OcrScreen> {
               if (doc != null && todo.isNotEmpty && !done) ...[
                 Text('글자가 없는 쪽이 ${todo.length}쪽 있습니다.'),
                 const SizedBox(height: 12),
+                if (current != null && todo.length > 1) ...[
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(value: false, label: Text('전체 ${todo.length}쪽')),
+                      ButtonSegment(value: true, label: Text('지금 ${widget.target.page + 1}쪽만')),
+                    ],
+                    selected: {onlyThisPage},
+                    onSelectionChanged: running ? null : (v) => setState(() => onlyThisPage = v.first),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (server?.role != null)
                   SegmentedButton<bool>(
                     showSelectedIcon: false,
@@ -145,9 +183,9 @@ class _OcrScreenState extends State<OcrScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (running) ...[
-                  LinearProgressIndicator(value: count / todo.length),
+                  LinearProgressIndicator(value: count / chosen.length),
                   const SizedBox(height: 8),
-                  Text('$count / ${todo.length}쪽'),
+                  Text('$count / ${chosen.length}쪽'),
                 ] else
                   FilledButton(onPressed: start, child: const Text('인식 시작')),
               ],
@@ -158,7 +196,9 @@ class _OcrScreenState extends State<OcrScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                FilledButton(onPressed: save, child: const Text('검색되는 PDF로 저장')),
+                FilledButton(onPressed: running ? null : applyHere, child: const Text('이 문서에 적용')),
+                const SizedBox(height: 8),
+                OutlinedButton(onPressed: running ? null : save, child: const Text('검색되는 새 PDF로 저장')),
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: () {

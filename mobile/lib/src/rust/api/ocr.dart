@@ -14,6 +14,18 @@ Future<Uint64List> pagesWithoutText({required int doc}) =>
 Future<int> applyOcr({required int doc, required List<OcrPage> pages}) =>
     RustLib.instance.api.crateApiOcrApplyOcr(doc: doc, pages: pages);
 
+/// 인식한 글자 층을 [path] 의 앱 안 복사본에 그대로 넣는다. 암호 문서는 같은 암호를 유지한다.
+/// 받은 곳(카톡·메일·파일 앱)의 원본은 건드리지 않는다.
+Future<void> writeOcrInto({
+  required int doc,
+  required String path,
+  String? password,
+}) => RustLib.instance.api.crateApiOcrWriteOcrInto(
+  doc: doc,
+  path: path,
+  password: password,
+);
+
 class OcrLine {
   final String text;
 

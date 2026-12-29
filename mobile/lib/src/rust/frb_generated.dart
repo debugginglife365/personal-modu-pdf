@@ -74,7 +74,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1847716246;
+  int get rustContentHash => 316647262;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -226,6 +226,12 @@ abstract class RustLibApi extends BaseApi {
     required BigInt page,
     required BigInt overlayId,
     required EditRect rect,
+  });
+
+  Future<void> crateApiOcrWriteOcrInto({
+    required int doc,
+    required String path,
+    String? password,
   });
 }
 
@@ -1174,6 +1180,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiEditUpdateOverlayConstMeta => const TaskConstMeta(
     debugName: "update_overlay",
     argNames: ["doc", "page", "overlayId", "rect"],
+  );
+
+  @override
+  Future<void> crateApiOcrWriteOcrInto({
+    required int doc,
+    required String path,
+    String? password,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(doc, serializer);
+          sse_encode_String(path, serializer);
+          sse_encode_opt_String(password, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 29,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiOcrWriteOcrIntoConstMeta,
+        argValues: [doc, path, password],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOcrWriteOcrIntoConstMeta => const TaskConstMeta(
+    debugName: "write_ocr_into",
+    argNames: ["doc", "path", "password"],
   );
 
   @protected

@@ -10,6 +10,7 @@ import 'package:modupdf_mobile/target.dart';
 import 'package:modupdf_mobile/tools.dart';
 import 'package:modupdf_mobile/search.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart';
+import 'package:modupdf_mobile/src/rust/api/ocr.dart';
 import 'package:modupdf_mobile/store.dart';
 
 const _gap = 12.0;
@@ -32,6 +33,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
   List<double> tops = [];
   int page = 0, fingers = 0;
   bool zoomed = false;
+
+  /// 글자가 없어 검색되지 않는 쪽 수
+  int blank = 0;
   Hit? marked;
   String query = '';
 
@@ -40,6 +44,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
   @override
   void initState() {
     super.initState();
+    pagesWithoutText(doc: widget.doc.id).then((ids) {
+      if (mounted) setState(() => blank = ids.length);
+    }, onError: (Object _) {});
     scroll.addListener(() {
       final middle = scroll.offset + scroll.position.viewportDimension / 2;
       final now = max(0, tops.lastIndexWhere((t) => t <= middle));
@@ -145,58 +152,77 @@ class _ViewerScreenState extends State<ViewerScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final width = box.maxWidth - _gap * 2;
-            var y = 0.0;
-            tops = [
-              for (final p in pages)
-                () {
-                  final top = y;
-                  y += width * p.height / p.width + _gap;
-                  return top;
-                }(),
-            ];
-            // 확대해서 볼 수 있게 화면 폭보다 크게 그린다
-            final pixels = min(2400, (width * ratio * 1.6).round());
-            return Stack(
-              children: [
-                // 손가락 두 개가 닿으면 목록 스크롤을 멈춰 확대가 되게 한다
-                Listener(
-                  onPointerDown: (_) => setState(() => fingers++),
-                  onPointerUp: (_) => setState(() => fingers = max(0, fingers - 1)),
-                  onPointerCancel: (_) => setState(() => fingers = max(0, fingers - 1)),
-                  child: InteractiveViewer(
-                    transformationController: zoom,
-                    maxScale: 5,
-                    panEnabled: zoomed,
-                    onInteractionEnd: (_) => setState(() => zoomed = zoom.value.getMaxScaleOnAxis() > 1.01),
-                    child: ListView.builder(
-                      controller: scroll,
-                      physics: zoomed || fingers > 1 ? const NeverScrollableScrollPhysics() : null,
-                      padding: const EdgeInsets.fromLTRB(_gap, _gap, _gap, 64),
-                      itemCount: pages.length,
-                      itemBuilder: (_, i) => sheet(i, width, pixels),
-                    ),
-                  ),
+        child: Column(
+          children: [
+            if (blank > 0)
+              Material(
+                color: c.card,
+                child: ListTile(
+                  leading: const Icon(Icons.text_fields),
+                  title: Text('글자가 없는 쪽이 $blank쪽 있습니다'),
+                  subtitle: const Text('누르면 글자를 읽어 검색되게 합니다.'),
+                  onTap: () => edit(openOcr),
                 ),
-                Positioned(
-                  bottom: 16,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                        decoration: ShapeDecoration(color: c.card, shape: const StadiumBorder()),
-                        child: Text('${page + 1} / ${pages.length}', style: TextStyle(color: c.text, fontSize: 13)),
+              ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final width = box.maxWidth - _gap * 2;
+                  var y = 0.0;
+                  tops = [
+                    for (final p in pages)
+                      () {
+                        final top = y;
+                        y += width * p.height / p.width + _gap;
+                        return top;
+                      }(),
+                  ];
+                  // 확대해서 볼 수 있게 화면 폭보다 크게 그린다
+                  final pixels = min(2400, (width * ratio * 1.6).round());
+                  return Stack(
+                    children: [
+                      // 손가락 두 개가 닿으면 목록 스크롤을 멈춰 확대가 되게 한다
+                      Listener(
+                        onPointerDown: (_) => setState(() => fingers++),
+                        onPointerUp: (_) => setState(() => fingers = max(0, fingers - 1)),
+                        onPointerCancel: (_) => setState(() => fingers = max(0, fingers - 1)),
+                        child: InteractiveViewer(
+                          transformationController: zoom,
+                          maxScale: 5,
+                          panEnabled: zoomed,
+                          onInteractionEnd: (_) => setState(() => zoomed = zoom.value.getMaxScaleOnAxis() > 1.01),
+                          child: ListView.builder(
+                            controller: scroll,
+                            physics: zoomed || fingers > 1 ? const NeverScrollableScrollPhysics() : null,
+                            padding: const EdgeInsets.fromLTRB(_gap, _gap, _gap, 64),
+                            itemCount: pages.length,
+                            itemBuilder: (_, i) => sheet(i, width, pixels),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
+                      Positioned(
+                        bottom: 16,
+                        left: 0,
+                        right: 0,
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                              decoration: ShapeDecoration(color: c.card, shape: const StadiumBorder()),
+                              child: Text(
+                                '${page + 1} / ${pages.length}',
+                                style: TextStyle(color: c.text, fontSize: 13),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
