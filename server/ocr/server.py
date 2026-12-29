@@ -25,7 +25,10 @@ ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("MODUPDF_OCR_DB", Path.home() / ".local/share/modupdf-ocr/ocr.sqlite3"))
 MAX_BODY = 15 * 1024 * 1024
 MAX_SIDE = 4000
-OCR_TIMEOUT = int(os.environ.get("MODUPDF_OCR_TIMEOUT", "180"))
+OCR_TIMEOUT = int(os.environ.get("MODUPDF_OCR_TIMEOUT", "150"))
+# 모델 올리기 + 첫 생성 확인. 정상은 15초 안팎이다
+READY_TIMEOUT = 40
+START_TRIES = 4
 IDLE_SECONDS = 5 * 60
 BAD_LIMIT = 10
 BAD_WINDOW = 10 * 60
@@ -168,6 +171,8 @@ class AuthStore:
                 return None
             role = selected["kind"]
             key = secrets.token_urlsafe(32)
+            if role == "user" and selected["name"]:
+                device = f"{selected['name']} ({device})"
             self.conn.execute("UPDATE codes SET used=1 WHERE id=?", (selected["id"],))
             self.conn.execute("INSERT INTO keys(key_hash,device,role,created,last_used,count) VALUES(?,?,?,?,?,0)", (hash_secret(key), device, role, now(), now()))
             self.conn.commit()
@@ -224,10 +229,26 @@ class WorkerClient:
         child.close()
         self.conn = parent
 
+    def _ready(self) -> None:
+        """올리다 멈춘 작업자는 버리고 다시 띄운다."""
+        for _ in range(START_TRIES):
+            self._stop()
+            self._start()
+            try:
+                if self.conn.poll(READY_TIMEOUT) and self.conn.recv() == "ready":
+                    return
+            except (EOFError, OSError):
+                pass
+        self._stop()
+        raise RuntimeError("OCR 모델을 올리지 못했습니다")
+
     def _stop(self) -> None:
         if self.proc and self.proc.is_alive():
             self.proc.terminate()
             self.proc.join(5)
+            if self.proc.is_alive():
+                self.proc.kill()
+                self.proc.join(5)
         if self.conn:
             self.conn.close()
         self.proc = None
@@ -244,8 +265,7 @@ class WorkerClient:
     def run(self, data: bytes) -> list[dict]:
         with self.lock:
             if self.proc is None or not self.proc.is_alive():
-                self._stop()
-                self._start()
+                self._ready()
             self.last_used = time.time()
             try:
                 self.conn.send(data)

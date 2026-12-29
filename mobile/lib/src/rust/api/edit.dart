@@ -156,15 +156,18 @@ class ImageReply {
   final int imageId;
   final int width;
   final int height;
+  final Uint8List png;
 
   const ImageReply({
     required this.imageId,
     required this.width,
     required this.height,
+    required this.png,
   });
 
   @override
-  int get hashCode => imageId.hashCode ^ width.hashCode ^ height.hashCode;
+  int get hashCode =>
+      imageId.hashCode ^ width.hashCode ^ height.hashCode ^ png.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -173,7 +176,8 @@ class ImageReply {
           runtimeType == other.runtimeType &&
           imageId == other.imageId &&
           width == other.width &&
-          height == other.height;
+          height == other.height &&
+          png == other.png;
 }
 
 class MaskCandidate {

@@ -38,6 +38,8 @@ class MainActivity : FlutterActivity() {
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "modupdf/native").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "model" -> result.success(android.os.Build.MODEL)
+                    "libDir" -> result.success(applicationInfo.nativeLibraryDir)
                     "docsDir" -> result.success(File(filesDir, "docs").apply { mkdirs() }.path)
                     "initial" -> launchUri.also { launchUri = null }?.let { import(it, result) } ?: result.success(null)
                     "pick" -> {

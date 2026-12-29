@@ -403,7 +403,8 @@ return crate::api::doc::HitBox{x: var_x, y: var_y, w: var_w, h: var_h};}
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_imageId = <u32>::sse_decode(deserializer);
 let mut var_width = <u32>::sse_decode(deserializer);
 let mut var_height = <u32>::sse_decode(deserializer);
-return crate::api::edit::ImageReply{image_id: var_imageId, width: var_width, height: var_height};}
+let mut var_png = <Vec<u8>>::sse_decode(deserializer);
+return crate::api::edit::ImageReply{image_id: var_imageId, width: var_width, height: var_height, png: var_png};}
                 }
                 
                 impl SseDecode for Vec<String> {
@@ -764,7 +765,8 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::doc::HitBox> for crate::api::
                     [
                     self.image_id.into_into_dart().into_dart(),
 self.width.into_into_dart().into_dart(),
-self.height.into_into_dart().into_dart()
+self.height.into_into_dart().into_dart(),
+self.png.into_into_dart().into_dart()
                 ].into_dart()
                 }
             }
@@ -970,7 +972,8 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::edit::VerifyReply> for crate:
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<u32>::sse_encode(self.image_id, serializer);
 <u32>::sse_encode(self.width, serializer);
-<u32>::sse_encode(self.height, serializer);}
+<u32>::sse_encode(self.height, serializer);
+<Vec<u8>>::sse_encode(self.png, serializer);}
                 }
                 
                 impl SseEncode for Vec<String> {

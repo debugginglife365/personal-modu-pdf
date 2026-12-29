@@ -55,17 +55,37 @@ def result_to_blocks(result) -> list[dict]:
     return blocks
 
 
+def load_engine():
+    """모델을 올리고 글자가 있는 작은 그림으로 한 번 돌린다.
+
+    PaddleOCR-VL 은 올린 직후 첫 생성에서 가끔 멈춘다(2026-12-29 확인, 8번 중 2번).
+    부모가 정한 시간 안에 "준비" 신호가 없으면 이 프로세스를 버리고 다시 띄운다.
+    """
+    from PIL import Image, ImageDraw, ImageFont
+    from paddleocr import PaddleOCRVL
+
+    engine = PaddleOCRVL(use_doc_orientation_classify=True, use_doc_unwarping=False)
+    image = Image.new("RGB", (900, 500), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=44)
+    for row, text in enumerate(("Warm up page 1234567890", "The quick brown fox jumps", "over the lazy dog.")):
+        draw.text((60, 80 + row * 90), text, fill="black", font=font)
+    with tempfile.TemporaryDirectory(prefix="modupdf-warm-") as folder:
+        path = str(Path(folder) / "warm.png")
+        image.save(path)
+        list(engine.predict(path))
+    return engine
+
+
 def run_worker(conn, fake: bool = False) -> None:
-    engine = None
+    engine = None if fake else load_engine()
+    conn.send("ready")
     while True:
         data = conn.recv()
         if fake:
             conn.send([{"text": "가짜 OCR 결과", "x": 0, "y": 0, "w": 1, "h": 1}])
             continue
         try:
-            if engine is None:
-                from paddleocr import PaddleOCRVL
-                engine = PaddleOCRVL(use_doc_orientation_classify=True, use_doc_unwarping=False)
             suffix = ".png" if data.startswith(b"\x89PNG") else ".jpg"
             path = None
             try:

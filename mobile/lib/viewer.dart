@@ -101,12 +101,29 @@ class _ViewerScreenState extends State<ViewerScreen> {
         child: NavigationBar(
           selectedIndex: 0,
           indicatorColor: Colors.transparent,
+          labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12, color: c.text)),
           onDestinationSelected: (i) => edit([openSign, openMask, openPages, openTools][i]),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.draw_outlined), label: '서명·글자'),
-            NavigationDestination(icon: Icon(Icons.visibility_off_outlined), label: '마스킹'),
-            NavigationDestination(icon: Icon(Icons.grid_view_outlined), label: '쪽 정리'),
-            NavigationDestination(icon: Icon(Icons.menu), label: '도구'),
+          destinations: [
+            NavigationDestination(
+              icon: Icon(Icons.draw_outlined, color: c.text),
+              selectedIcon: Icon(Icons.draw_outlined, color: c.text),
+              label: '서명·글자',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.visibility_off_outlined, color: c.text),
+              selectedIcon: Icon(Icons.visibility_off_outlined, color: c.text),
+              label: '마스킹',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined, color: c.text),
+              selectedIcon: Icon(Icons.grid_view_outlined, color: c.text),
+              label: '쪽 정리',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.menu, color: c.text),
+              selectedIcon: Icon(Icons.menu, color: c.text),
+              label: '도구',
+            ),
           ],
         ),
       ),

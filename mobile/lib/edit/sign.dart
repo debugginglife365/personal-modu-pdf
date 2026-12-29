@@ -100,7 +100,7 @@ class _SignEditorState extends State<_SignEditor> {
       imageId: image.imageId,
       kind: kind == 'stamp' ? 'stamp' : 'signature',
     );
-    setState(() => items.add(_Item(index, id, r, kind, bytes: bytes)));
+    setState(() => items.add(_Item(index, id, r, kind, bytes: image.png)));
   }
 
   edit_api.EditRect _rect(Rect r) => edit_api.EditRect(x: r.left, y: r.top, w: r.width, h: r.height);
@@ -294,7 +294,8 @@ class _SignEditorState extends State<_SignEditor> {
           else if (item.kind == 'check')
             const FittedBox(child: Icon(Icons.check, color: Colors.black, size: 72))
           else
-            Center(
+            Align(
+              alignment: Alignment.topLeft,
               child: Text(
                 item.text ?? '',
                 style: TextStyle(color: Colors.black, fontSize: 16 * w / page.width, fontWeight: FontWeight.w500),

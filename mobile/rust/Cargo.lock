@@ -1361,6 +1361,7 @@ name = "rust_lib_modupdf_mobile"
 version = "0.1.0"
 dependencies = [
  "flutter_rust_bridge",
+ "image",
  "modupdf-engine",
  "serde_json",
 ]

@@ -1277,12 +1277,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ImageReply dco_decode_image_reply(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return ImageReply(
       imageId: dco_decode_u_32(arr[0]),
       width: dco_decode_u_32(arr[1]),
       height: dco_decode_u_32(arr[2]),
+      png: dco_decode_list_prim_u_8_strict(arr[3]),
     );
   }
 
@@ -1633,10 +1634,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_imageId = sse_decode_u_32(deserializer);
     var var_width = sse_decode_u_32(deserializer);
     var var_height = sse_decode_u_32(deserializer);
+    var var_png = sse_decode_list_prim_u_8_strict(deserializer);
     return ImageReply(
       imageId: var_imageId,
       width: var_width,
       height: var_height,
+      png: var_png,
     );
   }
 
@@ -2038,6 +2041,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.imageId, serializer);
     sse_encode_u_32(self.width, serializer);
     sse_encode_u_32(self.height, serializer);
+    sse_encode_list_prim_u_8_strict(self.png, serializer);
   }
 
   @protected

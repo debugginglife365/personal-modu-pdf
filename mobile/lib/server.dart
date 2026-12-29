@@ -67,7 +67,7 @@ class Server {
     final j = await _call(
       'POST',
       '/v1/redeem',
-      json: {'code': code.trim().toUpperCase(), 'device': Platform.localHostname},
+      json: {'code': code.trim().toUpperCase(), 'device': await native.invokeMethod<String>('model')},
     ) as Map<String, dynamic>;
     _key = j['key'] as String;
     role = j['role'] as String;

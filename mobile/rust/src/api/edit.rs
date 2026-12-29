@@ -15,7 +15,7 @@ pub struct MaskCandidate {
 }
 
 pub struct FindReply { pub candidates: Vec<MaskCandidate>, pub pages_without_text: u32 }
-pub struct ImageReply { pub image_id: u32, pub width: u32, pub height: u32 }
+pub struct ImageReply { pub image_id: u32, pub width: u32, pub height: u32, pub png: Vec<u8> }
 pub struct VerifyReply { pub ok: bool, pub chars_found: u32, pub pages_checked: u32 }
 
 fn page_index(s: &modupdf_engine::Session, doc: u32, page: u64) -> Result<usize, String> {
@@ -56,7 +56,10 @@ pub fn register_image(_doc: u32, bytes: Vec<u8>) -> Result<ImageReply, String> {
     let raw = s.image_register(&bytes).map_err(|e| e.message)?;
     // 흰 종이 배경은 투명하게, 둘레 여백은 잘라낸다
     let i = s.image_prepare(raw.image_id, true, 235, true).map_err(|e| e.message)?;
-    Ok(ImageReply { image_id: i.image_id, width: i.w_px, height: i.h_px })
+    // 미리보기도 저장에 쓰는 그림(배경을 지운 것)을 그대로 보여 준다
+    let rgba = s.image_rgba(i.image_id).map_err(|e| e.message)?;
+    let png = render::encode(&image::DynamicImage::ImageRgba8(rgba), render::Fmt::Png, 100).map_err(|e| e.message)?;
+    Ok(ImageReply { image_id: i.image_id, width: i.w_px, height: i.h_px, png })
 }
 
 pub fn add_image(doc: u32, page: u64, rect: EditRect, image_id: u32, kind: String) -> Result<u64, String> {
