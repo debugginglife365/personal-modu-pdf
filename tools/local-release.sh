@@ -4,12 +4,12 @@
 #   tools/local-release.sh v0.1.0 --publish  빌드 뒤 GitHub 릴리스까지 올린다
 #   MODUPDF_EDITION=lite tools/local-release.sh v0.1.0 --publish
 #       가벼운판(pypdf·Python 미포함). 표준판 릴리스가 이미 있으면 그 릴리스에 파일을 덧붙인다.
-#       표준판: ModuPDF-setup-<버전>.exe + latest.json / 가벼운판: ModuPDF-lite-setup-<버전>.exe + latest-lite.json
+#       표준판: ModuPDF-windows-setup-<버전>.exe + latest.json / 가벼운판: ModuPDF-windows-lite-setup-<버전>.exe + latest-lite.json
 set -euo pipefail
 TAG=${1:?태그(예: v0.1.0)}; PUBLISH=${2:-}; VER=${TAG#v}
 REPO=$(cd "$(dirname "$0")/.." && pwd); WINVM=$HOME/projects/personal/windows-vm/winvm
 EDITION=${MODUPDF_EDITION:-standard}
-case "$EDITION" in standard) PFX=ModuPDF-setup; LJ=latest.json;; lite) PFX=ModuPDF-lite-setup; LJ=latest-lite.json;; *) echo "MODUPDF_EDITION은 standard 또는 lite" >&2; exit 2;; esac
+case "$EDITION" in standard) PFX=ModuPDF-windows-setup; LJ=latest.json;; lite) PFX=ModuPDF-windows-lite-setup; LJ=latest-lite.json;; *) echo "MODUPDF_EDITION은 standard 또는 lite" >&2; exit 2;; esac
 KEY=$HOME/.config/modu-pdf/updater.key; OUT=$HOME/tmp/modu-pdf-local/$TAG/$EDITION
 GHREPO=${MODUPDF_RELEASE_REPO:-debugginglife365/personal-modu-pdf}
 SSHOPT=(-i "$HOME/.ssh/id_winvm" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -P 22022)
@@ -63,7 +63,7 @@ if [ "$PUBLISH" = --publish ]; then
     gh release upload "$TAG" "$OUT/$PFX-$VER.exe" "$OUT/$PFX-$VER.exe.sig" "$OUT/$LJ" --repo "$GHREPO"
   else
     gh release create "$TAG" "$OUT/$PFX-$VER.exe" "$OUT/$PFX-$VER.exe.sig" "$OUT/$LJ" \
-      --repo "$GHREPO" --title "모두의 PDF $VER" --notes-file "$T/notes.md"
+      --repo "$GHREPO" --title "[Windows] 모두의 PDF $VER" --notes-file "$T/notes.md"
   fi
 else
   echo "빌드만 했습니다. 올리려면 같은 명령에 --publish 를 붙여 다시 실행하세요(다시 빌드합니다)."

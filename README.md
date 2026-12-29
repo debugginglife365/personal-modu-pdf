@@ -1,6 +1,13 @@
 # 모두의 PDF (ModuPDF)
 
-Windows용 PDF 도구. **모든 처리는 내 PC 안에서만** 합니다. 무료, MIT 라이선스.
+Windows용 PDF 도구. **모든 처리는 내 PC 안에서만** 합니다. 무료, MIT 라이선스. Android 휴대폰판도 있습니다.
+
+## 내려받기
+
+| 기기 | 받는 곳 |
+|---|---|
+| Windows | [최신 릴리스](https://github.com/debugginglife365/personal-modu-pdf/releases/latest) 의 `ModuPDF-…setup-<버전>.exe` |
+| Android 10 이상 | [릴리스 목록](https://github.com/debugginglife365/personal-modu-pdf/releases) 에서 `[Android]` 로 시작하는 항목의 `.apk` (코드는 [mobile 브랜치](https://github.com/debugginglife365/personal-modu-pdf/tree/mobile)) |
 
 보기, 합치기, 나누기(범위·크기·목차별), 용지·배율 바꾸기, 구역 나누기, 두 문서 비교, 일괄 처리, 문서 정보·권한 편집, 이미지 꺼내기, 회전/삭제/순서 바꾸기, 자르기, 여러 쪽 모아찍기, 빈 쪽 찾기, **마스킹(개인정보 가리기)**, 서명·도장·글자·체크·형광펜, 이미지 변환, PDF → Word·PowerPoint, Word·PowerPoint → PDF(설치된 MS Office 사용), 표 → Excel, 기울어진 스캔 바로잡기, 텍스트 추출, 암호 설정/해제, 숨은 정보 제거, 워터마크, 쪽 번호, 압축, 스캔 보정, 검색, 목차, 인쇄, OCR, 버튼 한 번 업데이트.
 
@@ -61,7 +68,7 @@ $env:MODUPDF_RELEASE_REPO = "owner/repo"
 $env:TAURI_SIGNING_PRIVATE_KEY_PATH = "<업데이트 서명 비공개 키 경로>"
 cargo tauri build
 ```
-설치 파일은 `ModuPDF-setup-<버전>.exe`(NSIS, 현재 사용자 설치)로 만들고, 릴리스에 설치 파일과 `latest.json`(및 `.sig`)을 올립니다. 비공개 키는 저장소에 넣지 않습니다.
+설치 파일은 `ModuPDF-windows-setup-<버전>.exe`(NSIS, 현재 사용자 설치)로 만들고, 릴리스에 설치 파일과 `latest.json`(및 `.sig`)을 올립니다. 비공개 키는 저장소에 넣지 않습니다.
 
 ## 라이선스
 MIT. 외부 구성요소는 `THIRD_PARTY_NOTICES.txt` 참고.
