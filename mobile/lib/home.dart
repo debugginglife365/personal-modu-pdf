@@ -55,15 +55,24 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> open(String path) async {
     if (busy || !mounted) return;
     setState(() => busy = true);
-    var reply = await openPdf(path: path);
+    final OpenReply reply;
     String? password;
-    while (reply.locked && mounted) {
-      password = await askPassword(reply.error ?? '암호가 필요합니다');
-      if (password == null) break;
-      reply = await openPdf(path: path, password: password);
+    try {
+      var r = await openPdf(path: path);
+      while (r.locked && mounted) {
+        password = await askPassword(r.error ?? '암호가 필요합니다');
+        if (password == null) break;
+        r = await openPdf(path: path, password: password);
+      }
+      reply = r;
+    } catch (e) {
+      say('열지 못했습니다. $e');
+      return;
+    } finally {
+      // 여는 데 실패해도 버튼이 잠긴 채 남지 않게
+      if (mounted) setState(() => busy = false);
     }
     if (!mounted) return;
-    setState(() => busy = false);
     final doc = reply.doc;
     if (doc == null) {
       if (!reply.locked) say(reply.error ?? '열지 못했습니다');

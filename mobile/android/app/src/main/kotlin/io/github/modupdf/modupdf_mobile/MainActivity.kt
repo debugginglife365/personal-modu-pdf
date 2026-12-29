@@ -70,6 +70,7 @@ class MainActivity : FlutterActivity() {
                     "saveDownloads" -> {
                         val paths = (call.arguments as List<*>).map { it as String }
                         thread {
+                            var saved = 0
                             val done = runCatching {
                                 for (path in paths) {
                                     val values = android.content.ContentValues().apply {
@@ -83,9 +84,11 @@ class MainActivity : FlutterActivity() {
                                         contentResolver.delete(target, null, null)
                                         throw e
                                     }
+                                    saved++
                                 }
                             }
-                            runOnUiThread { done.fold({ result.success(true) }, { result.error("save", "저장하지 못했습니다", null) }) }
+                            val message = if (saved > 0) "${paths.size}개 중 ${saved}개만 저장했습니다" else "저장하지 못했습니다"
+                            runOnUiThread { done.fold({ result.success(true) }, { result.error("save", message, null) }) }
                         }
                     }
                     "print" -> {

@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/apple_theme.dart';
+import 'package:modupdf_mobile/guard.dart';
 import 'package:modupdf_mobile/edit/page_switch.dart';
 import 'package:modupdf_mobile/save_screen.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart' as doc_api;
@@ -64,7 +65,7 @@ class _SignEditorState extends State<_SignEditor> {
   Future<void> add(String kind) async {
     if (kind == 'text') {
       final text = await _textDialog();
-      if (text == null || text.trim().isEmpty) return;
+      if (text == null || text.trim().isEmpty || !mounted) return;
       final r = const Rect.fromLTWH(.28, .42, .42, .08);
       final id = await edit_api.addText(
         doc: widget.doc.id,
@@ -85,15 +86,16 @@ class _SignEditorState extends State<_SignEditor> {
       setState(() => items.add(_Item(index, id, r, kind)));
     } else if (kind == 'stamp') {
       final bytes = await native.invokeMethod<Uint8List>('pickImage');
-      if (bytes != null) await _addImage(bytes, kind);
+      if (bytes != null && mounted) await _addImage(bytes, kind);
     } else {
       final bytes = await _signatureChooser();
-      if (bytes != null) await _addImage(bytes, 'signature');
+      if (bytes != null && mounted) await _addImage(bytes, 'signature');
     }
   }
 
   Future<void> _addImage(Uint8List bytes, String kind) async {
     final image = await edit_api.registerImage(doc: widget.doc.id, bytes: bytes);
+    if (!mounted) return;
     final width = kind == 'stamp' ? .22 : .4;
     final height = (width * page.width / page.height * image.height / image.width).clamp(.03, .5);
     final r = Rect.fromLTWH(.3, .4, width, height);
@@ -104,6 +106,7 @@ class _SignEditorState extends State<_SignEditor> {
       imageId: image.imageId,
       kind: kind == 'stamp' ? 'stamp' : 'signature',
     );
+    if (!mounted) return;
     setState(() => items.add(_Item(index, id, r, kind, bytes: image.png)));
   }
 
@@ -210,6 +213,10 @@ class _SignEditorState extends State<_SignEditor> {
   @override
   Widget build(BuildContext context) {
     final c = AppleColors.of(context);
+    return Guard(dirty: items.isNotEmpty, child: screen(context, c));
+  }
+
+  Widget screen(BuildContext context, AppleColors c) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('서명·글자'),
@@ -312,6 +319,7 @@ class _SignEditorState extends State<_SignEditor> {
     height: item.rect.height * h,
     child: GestureDetector(
       onPanUpdate: (d) => _move(item, d, w, h),
+      onPanEnd: (_) => _commit(item),
       onTap: item.kind == 'text'
           ? () async {
               final value = await _textDialog(item.text ?? '');
@@ -351,6 +359,7 @@ class _SignEditorState extends State<_SignEditor> {
             bottom: -4,
             child: GestureDetector(
               onPanUpdate: (d) => _resize(item, d, w, h),
+              onPanEnd: (_) => _commit(item),
               child: Icon(Icons.open_in_full, size: 18, color: c.blue),
             ),
           ),
@@ -372,7 +381,20 @@ class _SignEditorState extends State<_SignEditor> {
   void _setRect(_Item item, Rect r) {
     final next = Rect.fromLTWH(r.left.clamp(0.0, 1.0 - r.width), r.top.clamp(0.0, 1.0 - r.height), r.width, r.height);
     setState(() => item.rect = next);
-    edit_api.updateOverlay(doc: widget.doc.id, page: page.id, overlayId: item.id, rect: _rect(next));
+  }
+
+  /// 끄는 동안에는 화면만 바꾸고, 손을 뗄 때 마지막 위치 하나만 문서에 적는다
+  Future<void> _commit(_Item item) async {
+    try {
+      await edit_api.updateOverlay(
+        doc: widget.doc.id,
+        page: widget.doc.pages[item.page].id,
+        overlayId: item.id,
+        rect: _rect(item.rect),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('옮긴 위치를 적지 못했습니다. $e')));
+    }
   }
 }
 

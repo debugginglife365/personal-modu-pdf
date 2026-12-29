@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/store.dart';
 
@@ -49,8 +50,8 @@ class _Results extends StatelessWidget {
                       try {
                         await native.invokeMethod('saveDownloads', paths);
                         messenger.showSnackBar(const SnackBar(content: Text('다운로드 폴더의 ModuPDF 에 저장했습니다')));
-                      } catch (_) {
-                        messenger.showSnackBar(const SnackBar(content: Text('저장하지 못했습니다')));
+                      } on PlatformException catch (e) {
+                        messenger.showSnackBar(SnackBar(content: Text(e.message ?? '저장하지 못했습니다')));
                       }
                     },
                     child: const Text('다운로드 폴더에 저장'),

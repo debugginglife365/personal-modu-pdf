@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/apple_theme.dart';
+import 'package:modupdf_mobile/guard.dart';
 import 'package:modupdf_mobile/edit/page_switch.dart';
 import 'package:modupdf_mobile/save_screen.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart' as doc_api;
@@ -306,6 +307,10 @@ class _MaskEditorState extends State<_MaskEditor> {
   @override
   Widget build(BuildContext context) {
     final c = AppleColors.of(context);
+    return Guard(dirty: applied || manualRects.isNotEmpty || selected.isNotEmpty, child: screen(context, c));
+  }
+
+  Widget screen(BuildContext context, AppleColors c) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('마스킹·보안'),

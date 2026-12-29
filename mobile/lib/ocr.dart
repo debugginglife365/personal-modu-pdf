@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:modupdf_mobile/apple_theme.dart';
+import 'package:modupdf_mobile/guard.dart';
 import 'package:modupdf_mobile/save_screen.dart';
 import 'package:modupdf_mobile/server.dart';
 import 'package:modupdf_mobile/src/rust/api/doc.dart';
@@ -142,14 +143,10 @@ class _OcrScreenState extends State<OcrScreen> {
   Widget build(BuildContext context) {
     final c = AppleColors.of(context);
     final all = texts.where((t) => t.isNotEmpty).join('\n\n');
-    return PopScope(
-      // 인식 중에 나가면 닫힌 문서에 작업이 이어진다
-      canPop: !running,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('글자를 읽는 중입니다. 잠시만 기다려 주세요')));
-        }
-      },
+    return Guard(
+      // 인식 중에 나가면 닫힌 문서에 작업이 이어진다. 인식한 뒤에는 저장 전인지 묻는다.
+      busy: running ? '글자를 읽는 중입니다. 잠시만 기다려 주세요' : null,
+      dirty: done,
       child: Scaffold(
         appBar: AppBar(title: const Text('글자 인식(OCR)')),
         body: SafeArea(

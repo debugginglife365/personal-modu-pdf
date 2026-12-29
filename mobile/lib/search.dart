@@ -47,12 +47,13 @@ class _SearchScreenState extends State<SearchScreen> {
       searching = true;
       toc = false;
     });
-    final found = await searchPdf(doc: widget.doc, query: q);
-    if (!mounted || mine != asked) return;
-    setState(() {
-      reply = found;
-      searching = false;
-    });
+    try {
+      final found = await searchPdf(doc: widget.doc, query: q);
+      if (mounted && mine == asked) setState(() => reply = found);
+    } catch (e) {
+      if (mounted && mine == asked) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('찾지 못했습니다. $e')));
+    }
+    if (mounted && mine == asked) setState(() => searching = false);
   }
 
   @override

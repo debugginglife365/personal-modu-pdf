@@ -109,10 +109,14 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   bool blankAt(List<PageWord> list, int i) => list[i].text.trim().isEmpty;
 
+  int picking = 0;
+
   /// 길게 누르면 그 낱말부터 고른다
   Future<void> pickStart(int i, Offset at) async {
+    final mine = ++picking;
     final list = await pageWords(doc: widget.doc.id, pageId: pages[i].id);
-    if (!mounted) return;
+    // 그 사이 다른 곳을 눌렀으면 늦게 온 결과는 버린다
+    if (!mounted || mine != picking) return;
     if (list.every((w) => w.w == 0)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('이 쪽에는 고를 글자가 없습니다')));
       return;
