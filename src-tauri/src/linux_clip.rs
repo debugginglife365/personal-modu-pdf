@@ -24,7 +24,16 @@ pub fn write_pages(app: &AppHandle, payload: Vec<u8>) -> bool {
 
 /// 지금 클립보드에 우리 쪽 형식이 없으면 None(다른 것을 복사한 뒤)
 pub fn read_pages(app: &AppHandle) -> Option<Vec<u8>> {
-    on_main(app, |c| c.wait_for_contents(&gdk::Atom::intern(PAGES)).map(|s| s.data()).filter(|d| !d.is_empty())).ok().flatten()
+    on_main(app, |c| {
+        let atom = gdk::Atom::intern(PAGES);
+        // 어떤 프로그램은 없는 형식을 요청해도 글자를 돌려준다. 형식 목록과 내용(표식 4바이트 뒤의 PDF)을 모두 확인한다
+        if !c.wait_is_target_available(&atom) {
+            return None;
+        }
+        c.wait_for_contents(&atom).map(|s| s.data()).filter(|d| d.get(4..).is_some_and(|p| p.starts_with(b"%PDF")))
+    })
+    .ok()
+    .flatten()
 }
 
 /// 클립보드의 그림(RGBA). 없으면 None
