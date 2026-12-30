@@ -172,6 +172,7 @@ pub fn run() {
             commands::split_plan,
             commands::split_save,
             commands::images_to_document,
+            commands::clipboard_image,
             commands::doc_to_images,
             commands::office_to_pdf,
             commands::doc_to_docx,

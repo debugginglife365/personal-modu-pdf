@@ -700,4 +700,17 @@ test('15 썸네일 Ctrl·Shift 선택과 다른 문서에 복사·붙여넣기',
   assert.strictEqual(await page.locator('.card').count(), before * 2);
 }));
 
+test('16 클립보드 그림 붙여넣기: 본문은 쪽 위, 정리는 새 쪽', async c => run(c, {}, async app => {
+  const { page } = app; await openMany(app, ['a.pdf']);
+  await page.evaluate(() => { window.__fake.clipImage = true; });
+  const n = await page.locator('.sthumb').count();
+  await page.click('#stage'); await page.keyboard.press('Control+v'); await sleep(400);
+  assert.strictEqual((await calls(app, 'clipboard_image')).at(-1).args.asPage, false);
+  assert.strictEqual(await cnt(app, 'overlay_add'), 1);
+  assert.strictEqual(await page.locator('.sthumb').count(), n);
+  await page.keyboard.press('F6'); await sleep(200);
+  await page.keyboard.press('Control+v'); await sleep(400);
+  assert.strictEqual(await page.locator('.card').count(), n + 1);
+}));
+
 module.exports = T;

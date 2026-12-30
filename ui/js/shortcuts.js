@@ -5,7 +5,7 @@ import { dlgOpen, getDlg, closeDlg, menuOpen, closeMenu, menuKey } from './kit.j
 import { hasGesture, cancelGesture } from './gesture.js';
 import { selectObj, delObj, dupObj, nudge, dlgEditText, isPlacing, cancelPlace, placeArmedHere } from './edit.js';
 import { setSel, arrowOrganize, toggleFocus } from './organize.js';
-import { rotate, delPages, dupPages, copyPages, pastePages } from './docs.js';
+import { rotate, delPages, dupPages, copyPages, pastePages, pasteImage } from './docs.js';
 import { vaultDel } from './sign.js';
 import { dlgHelp } from './settings.js';
 import { wordFind } from './mask.js';
@@ -57,6 +57,7 @@ export function initShortcuts(A) {
     if (ctrl && code === 'KeyF') { stop(); A.find(); return; }
     if (ctrl && code === 'KeyW') { stop(); if (d) A.closeTab(d.id); return; }
     if (ctrl && k === 'Tab') { stop(); A.nextTab(e.shiftKey ? -1 : 1); return; }
+    if (!d && S.mode !== 'tools' && ctrl && code === 'KeyV' && !inField(t)) { stop(); if (!e.repeat) pasteImage(true); return; }
     if (!d || S.mode === 'tools') return;
     if (ctrl && (k === '+' || k === '=' || k === '-' || k === '0' || code === 'NumpadAdd' || code === 'NumpadSubtract')) { stop(); A.zoomKey(k === '-' || code === 'NumpadSubtract' ? -1 : k === '0' ? 0 : 1); return; }
     if (ctrl && code === 'KeyG') { stop(); if (S.mode === 'organize') A.mode('viewer'); const n = $('#pageno'); n?.focus(); n?.select(); return; }
@@ -83,7 +84,12 @@ export function initShortcuts(A) {
     /* 쪽 복사·붙여넣기. 화면의 글자를 골라 둔 경우의 Ctrl+C는 글자 복사 그대로 */
     const pages = S.mode === 'organize' || S.mode === 'viewer' || S.sideFocus;
     if (ctrl && code === 'KeyC') { if (pages && d.sel.size && !String(getSelection())) { stop(); if (!e.repeat) copyPages(); } return; }
-    if (ctrl && code === 'KeyV') { if (pages) { stop(); if (!e.repeat) pastePages(); } return; }
+    /* 그림이 있으면: 썸네일·페이지 정리에서는 새 쪽, 본문에서는 쪽 위에. 그림이 없으면 복사한 쪽 */
+    if (ctrl && code === 'KeyV') {
+      stop();
+      if (!e.repeat) { if (S.mode === 'organize' || S.sideFocus) pastePages(); else pasteImage(false).then(done => { if (!done && pages) pastePages(); }); }
+      return;
+    }
     if (S.sideFocus && S.mode !== 'organize' && ctrl && code === 'KeyA') { stop(); A.selAll(); return; }
     if (S.mode === 'organize') {
       if (ctrl && code === 'KeyA') { stop(); A.selAll(); return; }

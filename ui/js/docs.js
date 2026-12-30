@@ -5,6 +5,7 @@ import { inv, errText } from './api.js';
 import { toast, undoToast, openDlg, closeDlg, errorDlg } from './kit.js';
 import { clearTextCache } from './viewer.js';
 import { openFailDlg } from './diag.js';
+import { placeVisible, mk } from './edit.js';
 
 /* ---------- 열기 ---------- */
 export function addDocState(st, o = {}) {
@@ -142,10 +143,34 @@ export async function copyPages() {
   try { const r = await inv('pages_copy', { docId: d.id, pageIds: ids }); toast(`${r.count}쪽을 복사했습니다 · 붙여 넣을 곳에서 Ctrl+V`); } catch (e) { toast(errText(e)); }
   return true;
 }
+const pasteAt = d => { const v = vis(d), last = v.reduce((a, p, i) => (d.sel.has(p.id) ? i : a), -1); return last < 0 ? v.length : last + 1; };
+/** 클립보드에 그림이 있으면 붙이고 true. asPage면 새 쪽(문서가 없으면 새 문서), 아니면 보고 있는 쪽 위에 올린다 */
+export async function pasteImage(asPage) {
+  const d = D();
+  let r; try { r = await inv('clipboard_image', { asPage: asPage || !d }); } catch (e) { toast(errText(e)); return true; }
+  if (!r) return false;
+  if (r.image) {
+    const { imageId, wPx, hPx } = r.image;
+    hooks.setMode('insert');
+    // 화면 그림의 원래 크기(96dpi)로, 쪽의 80%를 넘지 않게
+    await placeVisible(p => { const w = Math.min(.8, wPx * .75 / p.wPt, .8 * (p.hPt / p.wPt) * (wPx / hPx)); return mk.image(imageId, wPx, hPx, 'image', w)(p); });
+    toast('그림을 쪽 위에 붙였습니다. 끌어서 옮기고 모서리로 크기를 바꿉니다');
+    return true;
+  }
+  if (!d) { addDocState(r.doc); S.mode = 'viewer'; hooks.render(); toast('붙여 넣은 그림으로 새 문서를 만들었습니다'); return true; }
+  const at = pasteAt(d), v = vis(d);
+  const added = await mutate(d, 'pages_insert_from_doc', { beforePageId: v[at]?.id ?? null, fromDocId: r.doc.id }, { quiet: true });
+  await inv('close_document', { docId: r.doc.id }).catch(() => {});
+  if (!added) return true;
+  d.sel = new Set(added.newPageIds); d.focus = d.anchor = added.newPageIds[0]; setCur(d, added.newPageIds[0]);
+  hooks.render(); if (S.mode !== 'organize') hooks.gotoCur();
+  undoToast(`${at + 1}쪽 위치에 그림을 붙여 넣었습니다`);
+  return true;
+}
 /** 선택한 쪽 뒤에, 선택이 없으면 맨 뒤에 붙여 넣는다 */
 export async function pastePages() {
-  const d = D(); if (!d) return; const v = vis(d);
-  const last = v.reduce((a, p, i) => (d.sel.has(p.id) ? i : a), -1), at = last < 0 ? v.length : last + 1;
+  if (await pasteImage(true)) return;
+  const d = D(); if (!d) return; const at = pasteAt(d), v = vis(d);
   const r = await mutate(d, 'pages_paste', { beforePageId: v[at]?.id ?? null }, { quiet: true }); if (!r) return;
   d.sel = new Set(r.newPageIds); d.focus = d.anchor = r.newPageIds[0]; setCur(d, r.newPageIds[0]);
   if (S.side && S.mode === 'viewer') S.sideFocus = true;   // 붙인 쪽이 골라진 상태라 바로 Delete·Ctrl+C가 된다

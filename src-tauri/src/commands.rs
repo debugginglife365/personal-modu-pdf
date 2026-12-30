@@ -300,6 +300,31 @@ pub fn image_register(state: S<'_>, data_base64: String) -> Result<ImageInfo> {
     lock(&state.session)?.image_register(&bytes)
 }
 
+/// 클립보드의 그림. as_page면 한 쪽짜리 문서로, 아니면 쪽 위에 올릴 그림으로 등록한다.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClipImage {
+    image: Option<ImageInfo>,
+    doc: Option<DocState>,
+}
+
+#[tauri::command(async)]
+pub fn clipboard_image(state: S<'_>, as_page: bool) -> Result<Option<ClipImage>> {
+    // 그림이 없으면(글자나 복사한 쪽) None
+    let Ok(data) = arboard::Clipboard::new().and_then(|mut c| c.get_image()) else { return Ok(None) };
+    let rgba = image::RgbaImage::from_raw(data.width as u32, data.height as u32, data.bytes.into_owned()).ok_or_else(|| Error::invalid("클립보드 그림을 읽지 못했습니다"))?;
+    let mut session = lock(&state.session)?;
+    if !as_page {
+        return Ok(Some(ClipImage { image: Some(session.image_store(rgba)?), doc: None }));
+    }
+    // 문서 만들기는 파일을 받으므로 잠깐 썼다가 바로 지운다
+    let path = std::env::temp_dir().join(format!("modupdf-paste-{}-{}.png", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+    rgba.save(&path).map_err(|e| Error::internal(e.to_string()))?;
+    let doc = session.images_to_document(std::slice::from_ref(&path), PaperSize::Fit, 0.0, "붙여넣은 그림.pdf");
+    let _ = std::fs::remove_file(&path);
+    Ok(Some(ClipImage { image: None, doc: Some(doc?) }))
+}
+
 #[tauri::command(async)]
 pub fn image_register_file(state: S<'_>, path: String) -> Result<ImageInfo> {
     let p = lock(&state.allow)?.check_read(&path)?;
