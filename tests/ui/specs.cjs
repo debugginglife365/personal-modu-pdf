@@ -713,4 +713,15 @@ test('16 클립보드 그림 붙여넣기: 본문은 쪽 위, 정리는 새 쪽'
   assert.strictEqual(await page.locator('.card').count(), n + 1);
 }));
 
+test('17 캡쳐에서 보낸 그림: 새 문서 또는 맨 뒤에 추가', async c => run(c, {}, async app => {
+  const { page } = app; await openMany(app, ['a.pdf']);
+  const docs = () => page.evaluate(() => window.__modupdf.S.docs.length);
+  const n = await page.locator('.sthumb').count();
+  await page.evaluate(() => window.__fake.emit('capture-open', { path: '/t/cap.png', mode: 'add' })); await sleep(500);
+  assert.strictEqual(await page.locator('.sthumb').count(), n + 1);
+  assert.strictEqual(await docs(), 1);
+  await page.evaluate(() => window.__fake.emit('capture-open', { path: '/t/cap2.png', mode: 'new' })); await sleep(500);
+  assert.strictEqual(await docs(), 2);
+}));
+
 module.exports = T;

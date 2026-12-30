@@ -1,4 +1,5 @@
 //! 모두의 PDF 앱(Tauri 2). 모든 처리는 이 PC 안에서만 한다.
+mod bridge;
 mod commands;
 mod scheme;
 mod state;
@@ -28,7 +29,21 @@ pub fn run() {
             // 실행 인자·PDF 연결로 들어온 파일(사용자가 고른 것으로 본다)
             let st = app.state::<AppState>();
             let mut launched = vec![];
+            // `--capture <그림>`은 모두의 캡쳐가 보낸 것
+            let mut from_capture = false;
             for a in std::env::args().skip(1) {
+                if a == "--capture" {
+                    from_capture = true;
+                    continue;
+                }
+                if std::mem::take(&mut from_capture) {
+                    let p = std::path::PathBuf::from(&a);
+                    if bridge::is_capture(&p) && p.is_file() {
+                        st.allow.lock().unwrap().allow_file(&p);
+                        launched.push(p.display().to_string());
+                    }
+                    continue;
+                }
                 let p = std::path::PathBuf::from(&a);
                 if p.is_file() && p.extension().map(|e| e.eq_ignore_ascii_case("pdf")).unwrap_or(false) {
                     st.allow.lock().unwrap().allow_file(&p);
@@ -38,7 +53,7 @@ pub fn run() {
             if !launched.is_empty() {
                 // 화면이 준비되면 take_launch_paths로 가져간다(이벤트로 또 보내면 같은 파일이 두 번 열린다)
                 // 화면이 뜨는 시간과 파일 읽는 시간이 더해지지 않게 지금부터 연다
-                let paths: Vec<_> = launched.iter().filter_map(|p| st.allow.lock().unwrap().check_read(p).ok()).collect();
+                let paths: Vec<_> = launched.iter().filter(|p| !bridge::is_capture(std::path::Path::new(p))).filter_map(|p| st.allow.lock().unwrap().check_read(p).ok()).collect();
                 let (app2, list) = (app.handle().clone(), paths.clone());
                 let job = std::thread::spawn(move || {
                     let st = app2.state::<AppState>();
@@ -81,6 +96,9 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let WindowEvent::Focused(true) = event {
+                bridge::mark_active();
+            }
             if let WindowEvent::DragDrop(d) = event {
                 let app = window.app_handle();
                 match d {
@@ -173,6 +191,7 @@ pub fn run() {
             commands::split_save,
             commands::images_to_document,
             commands::clipboard_image,
+            bridge::capture_ready,
             commands::doc_to_images,
             commands::office_to_pdf,
             commands::doc_to_docx,

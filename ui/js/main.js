@@ -337,6 +337,11 @@ async function init() {
   await listen('drag-hover', p => { if (!p.over) endDrop(); else if (!dlgOpen()) { $('#filedrop').style.display = 'block'; showDrop(innerWidth / 2, 60); } });
   await listen('drag-over', p => showDrop(p.x, p.y));
   await listen('open-paths', async p => { await openPaths(p.paths); await reloadSettings(); });
+  await listen('capture-open', async p => {
+    if (p.mode === 'add' && D()) await insertFilesAt([p.path], vis(D()).length);
+    else await openPaths([p.path]);
+  });
+  inv('capture_ready').catch(() => { /* 캡쳐 연동만 안 된다 */ });
   await listen('doc-warning', p => { toast(p.message, null, null, 5000); });
   await listen('job-progress', onProgress);
   await listen('ocr-progress', p => { onOcrProgress(p); });

@@ -539,7 +539,12 @@ pub async fn images_to_document(state: S<'_>, paths: Vec<String>, page_size: Pap
         let allow = lock(&state.allow)?;
         paths.iter().map(|p| allow.check_read(p)).collect::<Result<_>>()?
     };
-    lock(&state.session)?.images_to_document(&checked, page_size, margin_pt.unwrap_or(0.0), &name)
+    let doc = lock(&state.session)?.images_to_document(&checked, page_size, margin_pt.unwrap_or(0.0), &name)?;
+    // 캡쳐가 넘긴 임시 그림은 읽었으면 지운다(화면 캡처에는 민감한 내용이 있을 수 있다)
+    for p in checked.iter().zip(&paths).filter(|(_, raw)| crate::bridge::is_capture(std::path::Path::new(raw))) {
+        let _ = std::fs::remove_file(p.0);
+    }
+    Ok(doc)
 }
 
 #[derive(Serialize)]
