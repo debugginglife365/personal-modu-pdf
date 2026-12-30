@@ -4,6 +4,7 @@
 #   tools/local-release-linux.sh --publish  커밋·태그(linux-v<버전>)된 상태를 빌드해 GitHub에 올린다
 # Windows판의 releases/latest 는 건드리지 않는다(--latest=false). Linux 앱은 linux-update 릴리스의 latest-linux.json 만 본다.
 set -euo pipefail
+export PATH="$HOME/.cargo/bin:$PATH"   # buildq 환경에는 cargo가 없을 수 있다
 PUBLISH=${1:-}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 VER=$(sed -n 's/^version = "\(.*\)"/\1/p' "$REPO/Cargo.toml" | head -1)
