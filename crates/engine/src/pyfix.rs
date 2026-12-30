@@ -48,7 +48,9 @@ pub fn find() -> Option<(PathBuf, PathBuf)> {
             dirs.push(d.join("resources").join("python"));
         }
     }
-    dirs.into_iter().map(|d| (d.join(exe_name()), d.join(SCRIPT))).find(|(p, s)| p.is_file() && s.is_file())
+    // Linux는 시스템의 python3(.deb 의존성)로 동봉한 pypdf를 실행한다
+    let python = |d: &PathBuf| if cfg!(target_os = "linux") { PathBuf::from("/usr/bin/python3") } else { d.join(exe_name()) };
+    dirs.iter().map(|d| (python(d), d.join(SCRIPT))).find(|(p, s)| p.is_file() && s.is_file())
 }
 
 /// 빌드한 판. `MODUPDF_EDITION=lite` 로 빌드하면 가벼운판(pypdf·Python 미포함), 그 밖에는 표준판.

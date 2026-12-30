@@ -38,6 +38,13 @@ impl Session {
         Ok(self.build_pdf(id, &opts, Some(ids), &|_, _| {})?.bytes)
     }
 
+    /// 시스템 클립보드에 싣지 못했을 때: 앱 안에서만 붙여 넣는다
+    pub fn clip_unshared(&mut self) {
+        if let Some(c) = self.clip.as_mut() {
+            c.seq = None;
+        }
+    }
+
     pub fn pages_paste(&mut self, id: u32, before: Option<u64>, owner: Option<isize>) -> Result<(DocState, Vec<u64>)> {
         self.doc(id)?;
         let mine = self.clip.as_ref().map(|c| c.seq.is_some() && c.seq == os::seq()).unwrap_or(false);
@@ -147,7 +154,44 @@ mod os {
     }
 }
 
-#[cfg(not(windows))]
+/// Linux: 시스템 클립보드는 창을 가진 앱(GTK, 화면 스레드)만 다룰 수 있어, 엔진은 주고받을 내용만 맡는다.
+/// 앱은 복사 뒤 `take_outbox()`를 클립보드에 싣고, 붙여넣기 전에 지금 클립보드의 내용을 `set_inbox()`로 넘긴다.
+/// 다른 것을 복사하면 전용 형식이 사라지므로 `None`이 되어 옛 쪽은 붙지 않는다. 앞 4바이트는 복사 표식.
+#[cfg(target_os = "linux")]
+mod os {
+    use std::sync::Mutex;
+
+    static OUTBOX: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+    static INBOX: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+
+    pub fn take_outbox() -> Option<Vec<u8>> {
+        OUTBOX.lock().ok()?.take()
+    }
+    pub fn set_inbox(payload: Option<Vec<u8>>) {
+        if let Ok(mut i) = INBOX.lock() {
+            *i = payload;
+        }
+    }
+    pub fn seq() -> Option<u32> {
+        let i = INBOX.lock().ok()?;
+        Some(u32::from_le_bytes(i.as_ref()?.get(..4)?.try_into().ok()?))
+    }
+    pub fn write(_: isize, data: &[u8]) -> Option<u32> {
+        let mut n = [0u8; 4];
+        getrandom::fill(&mut n).ok()?;
+        *OUTBOX.lock().ok()? = Some([&n[..], data].concat());
+        Some(u32::from_le_bytes(n))
+    }
+    pub fn read(_: isize) -> Option<Vec<u8>> {
+        let i = INBOX.lock().ok()?;
+        i.as_ref().filter(|b| b.len() > 4).map(|b| b[4..].to_vec())
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub use os::{set_inbox, take_outbox};
+
+#[cfg(not(any(windows, target_os = "linux")))]
 mod os {
     pub fn seq() -> Option<u32> {
         None

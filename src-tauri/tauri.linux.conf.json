@@ -1,0 +1,22 @@
+{
+  "productName": "ModuPDF",
+  "bundle": {
+    "targets": ["deb"],
+    "createUpdaterArtifacts": false,
+    "category": "Productivity",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png"],
+    "resources": {
+      "../resources/pdfium/": "pdfium/",
+      "../resources/licenses/": "licenses/",
+      "../resources/python/": "python/",
+      "../resources/qpdf/": "qpdf/"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libgmp10", "fonts-nanum", "tesseract-ocr", "tesseract-ocr-kor", "tesseract-ocr-eng", "python3", "xdg-utils"],
+        "recommends": ["libreoffice-writer", "libreoffice-impress", "gnome-keyring"],
+        "desktopTemplate": "modupdf.desktop"
+      }
+    }
+  }
+}

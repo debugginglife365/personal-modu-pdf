@@ -1,6 +1,8 @@
 //! 모두의 PDF 앱(Tauri 2). 모든 처리는 이 PC 안에서만 한다.
 mod bridge;
 mod commands;
+#[cfg(target_os = "linux")]
+mod linux_clip;
 mod scheme;
 mod state;
 mod updater;
@@ -12,6 +14,11 @@ pub(crate) static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::
 
 pub fn run() {
     STARTED.get_or_init(std::time::Instant::now);
+    // WebKitGTK의 DMA-BUF 렌더러는 NVIDIA 드라이버에서 빈 화면이 되는 일이 있다(다른 스레드를 만들기 전에 설정)
+    #[cfg(target_os = "linux")]
+    if std::path::Path::new("/proc/driver/nvidia").exists() && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
     std::thread::spawn(modupdf_engine::qpdf::sweep_stale_temp);
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

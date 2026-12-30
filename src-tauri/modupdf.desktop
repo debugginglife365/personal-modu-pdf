@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=모두의 PDF
+Name[en]=ModuPDF
+Comment=내 PC 안에서만 처리하는 PDF 도구
+Exec={{exec}} %F
+Icon={{icon}}
+StartupWMClass=modupdf
+Categories=Office;Viewer;
+MimeType=application/pdf;
+Terminal=false

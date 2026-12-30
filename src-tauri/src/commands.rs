@@ -235,19 +235,31 @@ fn clip_owner(app: &AppHandle) -> Option<isize> {
     #[cfg(not(windows))]
     {
         let _ = app;
-        None
+        // Linux는 창 핸들이 필요 없다(clip.rs가 XDG_RUNTIME_DIR 파일을 쓴다)
+        cfg!(target_os = "linux").then_some(0)
     }
 }
 
 #[tauri::command]
 pub async fn pages_copy(app: AppHandle, state: S<'_>, doc_id: u32, page_ids: Vec<u64>) -> Result<modupdf_engine::clip::CopyResult> {
     let owner = clip_owner(&app);
-    lock(&state.session)?.pages_copy(doc_id, &page_ids, owner)
+    #[allow(unused_mut)]
+    let mut r = lock(&state.session)?.pages_copy(doc_id, &page_ids, owner)?;
+    #[cfg(target_os = "linux")]
+    if let Some(payload) = modupdf_engine::clip::take_outbox() {
+        if !crate::linux_clip::write_pages(&app, payload) {
+            lock(&state.session)?.clip_unshared();
+            r.shared = false;
+        }
+    }
+    Ok(r)
 }
 
 #[tauri::command]
 pub async fn pages_paste(app: AppHandle, state: S<'_>, doc_id: u32, before_page_id: Option<u64>) -> Result<InsertResult> {
     let owner = clip_owner(&app);
+    #[cfg(target_os = "linux")]
+    modupdf_engine::clip::set_inbox(crate::linux_clip::read_pages(&app));
     let (doc, new_page_ids) = lock(&state.session)?.pages_paste(doc_id, before_page_id, owner)?;
     Ok(InsertResult { doc, new_page_ids, failed: vec![] })
 }
@@ -309,16 +321,22 @@ pub struct ClipImage {
 }
 
 #[tauri::command(async)]
-pub fn clipboard_image(state: S<'_>, as_page: bool) -> Result<Option<ClipImage>> {
+pub fn clipboard_image(app: AppHandle, state: S<'_>, as_page: bool) -> Result<Option<ClipImage>> {
     // 그림이 없으면(글자나 복사한 쪽) None
-    let Ok(data) = arboard::Clipboard::new().and_then(|mut c| c.get_image()) else { return Ok(None) };
-    let rgba = image::RgbaImage::from_raw(data.width as u32, data.height as u32, data.bytes.into_owned()).ok_or_else(|| Error::invalid("클립보드 그림을 읽지 못했습니다"))?;
+    #[cfg(target_os = "linux")]
+    let Some(rgba) = crate::linux_clip::read_image(&app) else { return Ok(None) };
+    #[cfg(not(target_os = "linux"))]
+    let rgba = {
+        let _ = &app;
+        let Ok(data) = arboard::Clipboard::new().and_then(|mut c| c.get_image()) else { return Ok(None) };
+        image::RgbaImage::from_raw(data.width as u32, data.height as u32, data.bytes.into_owned()).ok_or_else(|| Error::invalid("클립보드 그림을 읽지 못했습니다"))?
+    };
     let mut session = lock(&state.session)?;
     if !as_page {
         return Ok(Some(ClipImage { image: Some(session.image_store(rgba)?), doc: None }));
     }
     // 문서 만들기는 파일을 받으므로 잠깐 썼다가 바로 지운다
-    let path = std::env::temp_dir().join(format!("modupdf-paste-{}-{}.png", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+    let path = qpdf::temp_dir().join(format!("modupdf-paste-{}-{}.png", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     rgba.save(&path).map_err(|e| Error::internal(e.to_string()))?;
     let doc = session.images_to_document(std::slice::from_ref(&path), PaperSize::Fit, 0.0, "붙여넣은 그림.pdf");
     let _ = std::fs::remove_file(&path);

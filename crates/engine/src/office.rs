@@ -1,6 +1,9 @@
 //! 설치된 MS Office를 COM으로 직접 불러 변환한다(스크립트·PowerShell 없음). Windows 전용.
+#[cfg(not(target_os = "linux"))]
 use crate::error::{Error, Result};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(not(target_os = "linux"))]
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -17,7 +20,12 @@ pub fn kind_of(path: &Path) -> Option<Kind> {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+mod imp {
+    pub use crate::linux::{images_to_pptx, pdf_to_docx, to_pdf};
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 mod imp {
     use super::*;
     fn no() -> Error {

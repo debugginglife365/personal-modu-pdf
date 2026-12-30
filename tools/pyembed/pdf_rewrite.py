@@ -10,7 +10,12 @@
 # 결과: 표준 출력 마지막 줄에 JSON 한 줄. 성공 {"ok":true,"pages":N} / 실패 {"ok":false,"error_type":..,"message":..}
 # 종료 코드도 성공 0, 실패 1로 맞춘다.
 import json
+import os
 import sys
+
+# Linux판은 시스템 python3로 실행하므로(-I는 스크립트 폴더를 뺀다) 동봉한 pypdf의 위치를 알려 준다
+if sys.platform != "win32":
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")

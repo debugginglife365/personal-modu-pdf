@@ -1,7 +1,7 @@
 //! 서명·도장 보관함. 이 PC의 이 Windows 계정에서만 풀리도록 DPAPI로 암호화해 저장한다.
 //! - 위치: %LOCALAPPDATA%\ModuPDF\vault (로밍 폴더 %APPDATA% 사용 금지)
 //! - 내보내기·동기화 기능 없음, 로그·임시 파일에 이미지·이름을 남기지 않음(임시 파일은 암호문만)
-//! - Windows가 아니면 DPAPI가 없으므로 기본 보관함은 꺼진다(시험에서는 `SecretStore`를 주입).
+//! - Linux는 로그인 키링(Secret Service)을 쓰고(linux.rs), 그 밖의 환경에서는 기본 보관함이 꺼진다(시험에서는 `SecretStore`를 주입).
 use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -89,7 +89,11 @@ pub fn default_store() -> Arc<dyn SecretStore> {
     {
         Arc::new(Dpapi)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        Arc::new(crate::linux::Keyring::default())
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         Arc::new(Unavailable)
     }

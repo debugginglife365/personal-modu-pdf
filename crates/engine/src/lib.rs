@@ -32,6 +32,10 @@ pub mod tools;
 pub mod testutil;
 pub mod types;
 pub mod vault;
+#[cfg(target_os = "linux")]
+pub mod linux;
+#[cfg(target_os = "linux")]
+mod pptx;
 #[cfg(windows)]
 pub mod winocr;
 

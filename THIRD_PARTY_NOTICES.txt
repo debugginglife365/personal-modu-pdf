@@ -30,3 +30,8 @@ Fonts
 
 Not used
 - MuPDF (AGPL) is intentionally not used.
+
+---- Linux판(.deb)에만 동봉 ----
+qpdf 12.3.2 공식 Linux 배포판(Apache-2.0, https://github.com/qpdf/qpdf)과 그 배포판에 함께 든 라이브러리:
+GnuTLS, Nettle, Hogweed, libtasn1, libidn2, libunistring(LGPL 계열), p11-kit(BSD), libffi(MIT), libjpeg(IJG).
+각 라이브러리는 동적 링크이며 수정하지 않았습니다.

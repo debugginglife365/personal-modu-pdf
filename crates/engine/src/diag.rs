@@ -198,6 +198,7 @@ pub fn self_check(data_dir: Option<&Path>) -> Vec<CheckItem> {
     }
     // Python 보조 읽기: 이 프로세스에 제공된 바이트를 읽는 보조 수단
     match crate::compat::find() {
+        None if !cfg!(windows) => {}
         None => v.push(item("Python 보조 읽기 위치", false, "설치 폴더에서 찾지 못했습니다(일반 PDF에는 필요하지 않음)")),
         Some((py, _)) => {
             let f = std::env::temp_dir().join(format!("modupdf-compat-check-{}.txt", std::process::id()));

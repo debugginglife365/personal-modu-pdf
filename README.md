@@ -7,6 +7,7 @@ Windows용 PDF 도구. **모든 처리는 내 PC 안에서만** 합니다. 무�
 | 기기 | 받는 곳 |
 |---|---|
 | Windows | [최신 릴리스](https://github.com/debugginglife365/personal-modu-pdf/releases/latest) 의 `ModuPDF-…setup-<버전>.exe` |
+| Ubuntu 24.04 이상 | [릴리스 목록](https://github.com/debugginglife365/personal-modu-pdf/releases?q=Linux&expanded=true) 에서 `[Linux]` 로 시작하는 항목의 `.deb` ([설치·Windows판과 다른 점](https://github.com/debugginglife365/personal-modu-pdf/blob/linux/docs/LINUX.md), 코드는 [linux 브랜치](https://github.com/debugginglife365/personal-modu-pdf/tree/linux)) |
 | Android 10 이상 | [릴리스 목록](https://github.com/debugginglife365/personal-modu-pdf/releases) 에서 `[Android]` 로 시작하는 항목의 `.apk` (코드는 [mobile 브랜치](https://github.com/debugginglife365/personal-modu-pdf/tree/mobile)) |
 | Mac (Apple Silicon) | [릴리스 목록](https://github.com/debugginglife365/personal-modu-pdf/releases?q=Mac&expanded=true) 에서 `[Mac]` 으로 시작하는 항목의 `.zip` (코드는 [mac 브랜치](https://github.com/debugginglife365/personal-modu-pdf/tree/mac)). Word·PowerPoint 변환은 없음 |
 

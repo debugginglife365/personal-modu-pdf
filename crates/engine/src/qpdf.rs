@@ -202,13 +202,28 @@ pub fn is_encrypted(input: &Path) -> bool {
     }
 }
 
+/// 임시 파일 폴더. Linux는 `/tmp`를 다른 계정도 읽을 수 있어 `~/.cache/modupdf/tmp`(0700)를 쓴다.
+pub fn temp_dir() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        let base = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")));
+        if let Some(d) = base.map(|b| b.join("modupdf").join("tmp")) {
+            if std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&d).is_ok() && std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).is_ok() {
+                return d;
+            }
+        }
+    }
+    std::env::temp_dir()
+}
+
 /// 문서 내용이 잠깐 디스크에 닿는 경우(qpdf, 외부 OCR 이미지)에만 쓰는 임시 파일. 닫히면 바로 지운다.
 pub struct TempFile(PathBuf);
 impl TempFile {
     pub fn new(tag: &str) -> Self {
         use std::sync::atomic::{AtomicU64, Ordering};
         static N: AtomicU64 = AtomicU64::new(0);
-        TempFile(std::env::temp_dir().join(format!("modupdf-{}-{}-{}.tmp.pdf", std::process::id(), N.fetch_add(1, Ordering::Relaxed), tag)))
+        TempFile(temp_dir().join(format!("modupdf-{}-{}-{}.tmp.pdf", std::process::id(), N.fetch_add(1, Ordering::Relaxed), tag)))
     }
     pub fn with_ext(tag: &str, ext: &str) -> Self {
         let t = Self::new(tag);
@@ -232,7 +247,7 @@ impl Drop for TempFile {
 
 /// 이전 실행이 비정상 종료돼 남긴 임시 파일 정리(앱 시작 때).
 pub fn sweep_stale_temp() {
-    if let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) {
+    if let Ok(rd) = std::fs::read_dir(temp_dir()) {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().to_string();
             if n.starts_with("modupdf-") && n.contains(".tmp") {

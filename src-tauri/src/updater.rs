@@ -17,7 +17,13 @@ fn endpoint() -> Result<tauri::Url> {
     }
     // 판마다 업데이트 파일이 다르다: 한 번 설치한 판으로만 계속 업데이트된다
     let file = if modupdf_engine::pyfix::lite_edition() { "latest-lite.json" } else { "latest.json" };
-    format!("https://github.com/{repo}/releases/latest/download/{file}").parse().map_err(|_| Error::internal("업데이트 주소가 올바르지 않습니다"))
+    // Linux는 별도 채널: releases/latest 는 Windows판 전용이라 건드리지 않는다
+    let url = if cfg!(target_os = "linux") {
+        format!("https://github.com/{repo}/releases/download/linux-update/latest-linux.json")
+    } else {
+        format!("https://github.com/{repo}/releases/latest/download/{file}")
+    };
+    url.parse().map_err(|_| Error::internal("업데이트 주소가 올바르지 않습니다"))
 }
 
 #[derive(Serialize, Clone)]
@@ -135,7 +141,9 @@ pub fn net_checks() -> Vec<modupdf_engine::diag::CheckItem> {
         v.push(mk("GitHub 직접 연결(443)", ok, d));
     }
     let proxy_ok = plan.proxy.is_some() || !(reg_info.contains("PAC") || reg_info.contains("자동 감지")) || direct_ok;
-    v.push(mk("Windows 프록시 설정", proxy_ok, format!("{reg_info} · {}", plan.note)));
+    if cfg!(windows) {
+        v.push(mk("Windows 프록시 설정", proxy_ok, format!("{reg_info} · {}", plan.note)));
+    }
     if let Some((ok, d)) = via {
         v.push(mk("프록시를 거친 GitHub 연결", ok, d));
     }
@@ -218,7 +226,8 @@ pub fn open_releases_page() -> Result<()> {
     if repo == "OWNER/REPO" {
         return Err(Error::new("INVALID_ARG", "업데이트 저장소가 아직 설정되지 않았습니다"));
     }
-    opener::open(format!("https://github.com/{repo}/releases")).map_err(|e| Error::internal(format!("브라우저를 열지 못했습니다: {e}")))
+    let query = if cfg!(target_os = "linux") { "?q=Linux&expanded=true" } else { "" };
+    opener::open(format!("https://github.com/{repo}/releases{query}")).map_err(|e| Error::internal(format!("브라우저를 열지 못했습니다: {e}")))
 }
 
 /// (사용 안 함) 시작 확인은 UI가 이벤트 리스너를 단 뒤 `update_check`로 직접 한다(이벤트 유실 방지).
@@ -263,7 +272,7 @@ mod tests {
     fn net_checks_report_each_step() {
         let v = net_checks();
         assert!(v.len() >= 2 && v.iter().all(|i| i.name.starts_with("업데이트용 · ")), "{v:?}");
-        assert!(v.iter().any(|i| i.name.contains("프록시")));
+        assert!(!cfg!(windows) || v.iter().any(|i| i.name.contains("프록시")));
         for i in &v { println!("{} | {} | {}", i.ok, i.name, i.detail); }
     }
 }
